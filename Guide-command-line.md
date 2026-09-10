@@ -1,0 +1,32 @@
+> User guide snapshot. Imported 2026-09-10 from `docs/website/content/articles/command-line.md`. Local paths refer to the original CERF checkout; binaries, logs and test programs are not included.
+
+# Running CERF from the command line
+
+The launcher is the normal way to start CERF: it downloads the ROM bundle and boots it. Everything
+below is for running `cerf.exe` directly.
+
+## Commands
+
+| Command | Action |
+| --- | --- |
+| `cerf.exe` | Boot the default device |
+| `cerf.exe --device=devemu_ce6` | Boot a specific device |
+| `cerf.exe --guest-additions` | Boot with [Guest Additions](Guide-features#guest-additions) |
+| `cerf.exe --log=ALL` | Enable every log channel |
+| `cerf.exe --flush-outputs` | Force-flush logs - avoids truncation on a crash, but is very slow |
+
+`cerf.exe --help` prints the full command line, including the list of board ids.
+
+## Logs
+
+CERF writes `cerf.log` next to the executable. By default it carries a **limited set of channels** -
+enough to see a boot fail or a device misbehave, without spam. For full detail use `--log=ALL`, or
+name the ones you want:
+
+```
+cerf.exe --log=BOOT,JIT,MMU
+```
+
+If CERF dies, it also writes `cerf.crash.log` next to the executable - every other thread's
+register state and a snapshot of its stack at the moment of the crash. Both files are what a bug
+report needs.

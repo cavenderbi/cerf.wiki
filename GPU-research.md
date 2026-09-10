@@ -1,0 +1,77 @@
+# GPU research
+
+Documentation copied from the local checkout on 2026-09-10. Research entries retain their original claims, dates and limitations; they are not a current feature or test-status report.
+
+- [ALU completion source audit (2026-09-07)](Research-gpu-opcode-completion-ALU-SOURCES) — `tmp/gpu_opcode_completion/ALU_SOURCES.md`
+- [Application export replay: existing shader VM versus physical bin bytes](Research-faceness-shader-analysis-application-findings) — `tmp/faceness_shader_analysis/application_findings.md`
+- [BIN replay experiment](Research-bin-replay-experiment-REPORT) — `tmp/bin_replay_experiment/REPORT.md`
+- [BIN triangle-strip crash fix — 2026-09-09](Research-gpu-strip-fix-20260909-README) — `tmp/gpu_strip_fix_20260909/README.md`
+- [BIN visibility experiment validation](Research-bin-replay-experiment-tests-REPORT) — `tmp/bin_replay_experiment_tests/REPORT.md`
+- [Bin draw capture: 2026-09-06 12:16 run](Research-render-deterioration-20260906-bin-capture-findings) — `tmp/render_deterioration_20260906/bin_capture_findings.md`
+- [Bin rejection capture tests](Research-bin-capture-tests-README) — `tmp/bin_capture_tests/README.md`
+- [Bounded IB lookahead tests](Research-bin-lookahead-tests-README) — `tmp/bin_lookahead_tests/README.md`
+- [Bounded renderer readiness](Research-physical-probes-20260906-render-return-RENDERER-READINESS) — `tmp/physical_probes_20260906_render_return/RENDERER_READINESS.md`
+- [Broad rendering return: faceness packing and cursor evidence](Research-faceness-suite-decode-20260906-report) — `tmp/faceness_suite_decode_20260906/report.md`
+- [CERF graphics emulation research](Research-gpu-research-20260905-report) — `tmp/gpu_research_20260905/report.md`
+- [CERF graphics implementation backlog](Research-gpu-research-20260905-implementation-tasks) — `tmp/gpu_research_20260905/implementation_tasks.md`
+- [CF and fetch opcode audit — 2026-09-07](Research-gpu-opcode-completion-CF-FETCH-SOURCES) — `tmp/gpu_opcode_completion/CF_FETCH_SOURCES.md`
+- [Capture-backed renderer changes](Research-renderer-capture-followup-20260906-README) — `tmp/renderer_capture_followup_20260906/README.md`
+- [Captured Navigation depth draw, 2026-09-06 11:23 run](Research-render-deterioration-20260906-depth-capture-findings) — `tmp/render_deterioration_20260906/depth_capture_findings.md`
+- [Captured binning shader: bounded replay](Research-faceness-shader-analysis-README) — `tmp/faceness_shader_analysis/README.md`
+- [Clean GPU review chain](Research-gpu-pr-packaging-README) — `tmp/gpu_pr_packaging/README.md`
+- [DEPTH16 constant-range evidence — 2026-09-06](Research-depth-fixed-evidence-20260906) — `tmp/depth_fixed_evidence_20260906.md`
+- [DRAW_INDX_BIN rejection investigation](Research-bin-decoder-findings-20260906) — `tmp/bin_decoder_findings_20260906.md`
+- [Depth GMEM layout boundary, 2026-09-06](Research-depth-gmem-layout-20260906) — `tmp/depth_gmem_layout_20260906.md`
+- [Depth capture validation](Research-depth-capture-tests-README) — `tmp/depth_capture_tests/README.md`
+- [Depth/stencil blocker research — 2026-09-06](Research-depth-stencil-research-20260906) — `tmp/depth_stencil_research_20260906.md`
+- [Depth16 tests](Research-depth16-tests-README) — `tmp/depth16_tests/README.md`
+- [Dither output failure](Research-dither-probe-output-tests-findings) — `tmp/dither_probe_output_tests/findings.md`
+- [Faceness patent search, 2026-09-06](Research-faceness-patents-20260906) — `tmp/faceness_patents_20260906.md`
+- [Faceness semantics: evidence and remaining unknowns](Research-faceness-semantics-20260906) — `tmp/faceness_semantics_20260906.md`
+- [First implementation increment from physical faceness captures](Research-face-culling-tests-README) — `tmp/face_culling_tests/README.md`
+- [Full faceness documentation review](Research-faceness-docs-review-20260906) — `tmp/faceness_docs_review_20260906.md`
+- [GLES2 CTS CE port assessment](Research-gles2-cts-port-assessment) — `tmp/gles2_cts_port/assessment.md`
+- [GMEM evidence and implementation boundary](Research-gpu-draws-gmem-model-evidence) — `tmp/gpu_draws/gmem_model_evidence.md`
+- [GPU implementation delivery](Research-gpu-implementation-20260905-delivery) — `tmp/gpu_implementation_20260905/delivery.md`
+- [GPU implementation, second batch](Research-gpu-implementation-round2-delivery) — `tmp/gpu_implementation_round2/delivery.md`
+- [Guest DRAW_INDX_BIN evidence — 2026-09-06](Research-bin-guest-20260906) — `tmp/bin_guest_20260906.md`
+- [Headless Ghidra counterpart chase — 2026-09-06](Research-gpu-source-expansion-20260906-ghidra-FINDINGS) — `tmp/gpu_source_expansion_20260906/ghidra/FINDINGS.md`
+- [Index offset and prefetch culling evidence](Research-gpu-draws-index-offset-prefetch-evidence) — `tmp/gpu_draws/index_offset_prefetch_evidence.md`
+- [Linear resolve destination offset regression](Research-resolve-offset-tests-README) — `tmp/resolve_offset_tests/README.md`
+- [MEM_WRITE implementation evidence](Research-gpu-research-20260905-mem-write-evidence) — `tmp/gpu_research_20260905/mem_write_evidence.md`
+- [Mini-Xenos summary check — 2026-09-06](Research-gpu-source-expansion-20260906-MINI-XENOS-FACT-CHECK) — `tmp/gpu_source_expansion_20260906/MINI_XENOS_FACT_CHECK.md`
+- [NXP Linux GPU source expansion — 2026-09-06](Research-gpu-source-expansion-20260906-linux-findings) — `tmp/gpu_source_expansion_20260906/linux_findings.md`
+- [Native GPU draw implementation — work in progress](Research-gpu-draws-delivery) — `tmp/gpu_draws/delivery.md`
+- [Navigation BIN reset fix verification — 2026-09-09](Research-gpu-reset-fix-20260909-README) — `tmp/gpu_reset_fix_20260909/README.md`
+- [Own-allocation capture evidence](Research-faceness-semantics-probe-tests-inspector-evidence) — `tmp/faceness_semantics_probe_tests/inspector_evidence.md`
+- [Own-context faceness capture mechanism](Research-faceness-probe-access-20260906) — `tmp/faceness_probe_access_20260906.md`
+- [Physical SYNC2 faceness findings - 2026-09-06](Research-faceness-results-20260906-findings) — `tmp/faceness_results_20260906/findings.md`
+- [Physical SYNC2 readback and next draw milestone](Research-gpu-draws-physical-20260905-173854-findings) — `tmp/gpu_draws/physical_20260905_173854/findings.md`
+- [Physical dither probe: original guest driver path](Research-gpu-draws-dither-probe-driver-path) — `tmp/gpu_draws/dither_probe_driver_path.md`
+- [Physical faceness command analysis - 2026-09-06](Research-faceness-results-20260906-commands-report) — `tmp/faceness_results_20260906/commands/report.md`
+- [README](Research-bin-fields-tests-README) — `tmp/bin_fields_tests/README.md`
+- [RESET/FETCH proof ledger — 2026-09-06 follow-up](Research-gpu-source-expansion-20260906-RESET-PROOF) — `tmp/gpu_source_expansion_20260906/RESET_PROOF.md`
+- [RGBA mip regressions](Research-rgba-mip-tests-README) — `tmp/rgba_mip_tests/README.md`
+- [Renderer follow-up from the broad physical capture](Research-physical-probes-20260906-render-return-RENDERER-FOLLOWUP) — `tmp/physical_probes_20260906_render_return/RENDERER_FOLLOWUP.md`
+- [Rendering capture return, 2026-09-06](Research-physical-probes-20260906-render-return-FINDINGS) — `tmp/physical_probes_20260906_render_return/FINDINGS.md`
+- [Reset-only non-faceness subset: independent audit (2026-09-06)](Research-gpu-source-expansion-20260906-reset-subset-audit) — `tmp/gpu_source_expansion_20260906/reset_subset_audit.md`
+- [Resolve/replay and VGT idle trace — 2026-09-06](Research-gpu-source-expansion-20260906-ghidra-RESOLVE-REPLAY) — `tmp/gpu_source_expansion_20260906/ghidra/RESOLVE_REPLAY.md`
+- [Right-edge anomaly: bounded command comparison](Research-faceness-results2-20260906-commands-right-edge-anomaly) — `tmp/faceness_results2_20260906/commands/right_edge_anomaly.md`
+- [SYNC2 depth precision experiment](Research-depth-precision-probe-plan-20260906) — `tmp/depth_precision_probe_plan_20260906.md`
+- [SYNC2 guest depth trace — 2026-09-06](Research-depth-guest-trace-20260906) — `tmp/depth_guest_trace_20260906.md`
+- [SYNC2 librenderboy format evidence](Research-gpu-draws-renderboy-format-findings) — `tmp/gpu_draws/renderboy_format_findings.md`
+- [Same-chip package recovery and remaining leads](Research-gpu-source-expansion-20260906-PACKAGE-RECOVERY) — `tmp/gpu_source_expansion_20260906/PACKAGE_RECOVERY.md`
+- [Same-chip packed mip layout evidence — 2026-09-06](Research-bin-replay-experiment-MIP-LAYOUT) — `tmp/bin_replay_experiment/MIP_LAYOUT.md`
+- [Second physical probe return - 2026-09-06](Research-faceness-results2-20260906-findings) — `tmp/faceness_results2_20260906/findings.md`
+- [Second physical probe: command and helper findings](Research-faceness-results2-20260906-commands-report) — `tmp/faceness_results2_20260906/commands/report.md`
+- [Shader program selection evidence](Research-gpu-draws-shader-selector-evidence) — `tmp/gpu_draws/shader_selector_evidence.md`
+- [Stencil attachment fallback (2026-09-06)](Research-gpu-render-suite-stencil-fallback) — `tmp/gpu_render_suite/stencil_fallback.md`
+- [Submitted IB lookahead findings, 2026-09-06 14:14 run](Research-render-deterioration-20260906-bin-lookahead-findings) — `tmp/render_deterioration_20260906/bin_lookahead_findings.md`
+- [Tiled 2D texture sampling deliverable](Research-gpu-draws-tiled-texture-delivery) — `tmp/gpu_draws/tiled_texture_delivery.md`
+- [Tiled render-target implementation evidence](Research-gpu-draws-tiled-target-evidence) — `tmp/gpu_draws/tiled_target_evidence.md`
+- [Varying depth regression](Research-varying-depth-tests-README) — `tmp/varying_depth_tests/README.md`
+- [Vertex fetch address mode](Research-gpu-draws-vertex-fetch-address-mode) — `tmp/gpu_draws/vertex_fetch_address_mode.md`
+- [Z430 pixel-layout primary-source follow-up](Research-gpu-draws-primary-source-leads) — `tmp/gpu_draws/primary_source_leads.md`
+- [i.MX51 GPU: expanded source review](Research-gpu-source-expansion-20260906-REPORT) — `tmp/gpu_source_expansion_20260906/REPORT.md`
+- [librenderboy CPU tiled read/write research](Research-gpu-draws-readback-research-findings) — `tmp/gpu_draws/readback_research_findings.md`
+- [librenderboy tiled-address selector provenance](Research-gpu-draws-selector-findings) — `tmp/gpu_draws/selector_findings.md`

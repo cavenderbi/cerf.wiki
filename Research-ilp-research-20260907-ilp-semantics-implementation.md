@@ -1,0 +1,21 @@
+> Historical research; findings and proposals may have been superseded. Imported 2026-09-10 from `tmp/ilp_research_20260907/ilp_semantics_implementation.md`. Local paths refer to the original CERF checkout; binaries, logs and test programs are not included.
+
+# ILP width, value and GPS corrections — 2026-09-08
+
+Branch `codex/sync2-ilp-semantics`, based on `sync2-ilp-signals` at 8c9c688e. Worktree: D:/Repositories/cerf/tmp/ilp_worktrees/semantics. Committed as cd0efc96 (five source/document files). The implementation worktree is clean. Full isolated Release/Win32 production build passed with MSBuild exit 0; cerf.exe is 8420352 bytes, completed local 2026-09-08 22:21:00. Log: ilp_semantics_build.log. Existing vcpkg/YY-Thunks dependencies were used with manifest installation disabled and MSVC 14.44.35207.
+
+Changes:
+
+- Reused verified table correction d93ac314 without making its separate commit: 105 widths corrected against original BCF descriptors; three duplicate IDs removed; 352 distinct read signals remain. All 17 existing write descriptors also match.
+- Reported values, getter/setter, read reply packing, single/batched indication packing and snapshot values widened to uint64_t. Both 64-bit signals now retain their high words. No new default values are enabled.
+- GPS preset corrected to 20:20:00, heading 180 degrees, speed zero and MSL output zero. This remains an explicitly selected synthetic preset. No physical-unit claim or measured-altitude claim is made.
+- Added docs/sync2_gps_signals.md with verified DataManager layouts and raw SID conversions: byte-oriented Time and Tracking, signed Position degrees and validity status, timestamps, padding and unresolved units/enums. These structures remain guest-owned, not host replacements for the guest publishers.
+
+Validation:
+
+- check_ilp_semantics_tables.py reads the original BCF and checks every read/write descriptor, unique membership, valid preset raw widths and corrected time/heading/altitude. ilp_semantics_table_check.json records zero errors.
+- run_ilp_semantics_harness.ps1 compiles unchanged production signal method bodies and the actual class fields, removing only service registration/resolution for the adapter. Actual state_stream.cpp supplies native file I/O. Channel-independent GetAssocReply, single and batched indication paths are exercised for all 352 signals. Two distinctive eight-byte golden values and a mixed-width batch check high words and entry alignment. Two real file-backed restores (fresh and dirty) verify values, subscription TIDs, pending state and exact saved bytes. Native log: ilp_semantics_native.log, 1762 packet checks, two snapshots, zero failures.
+- check_ilp_semantics_guest.py loads hash-checked original ipc_ilprot.dll and executes C08DCE54 with original BCF descriptors against all 1762 emitted values, including 12 eight-byte values across the paths/restores. Original ARM decoder returns exactly the expected low/high words and consumes each value's full byte count. ilp_semantics_guest_result.json records zero failures. No guest callbacks are substituted inside that decoder.
+- check_gps_preset_guest.py executes original VNIGeneralSvc C15980E0. Hooks supply its three input queue records, suppress logging/message callbacks and capture DPSetValue output. The corrected preset publishes hour/minute/second 20/20/0; invalid inputs produce 24/60/60; sample timestamp is retained and padding is untouched. gps_preset_guest_result.json records two cases, zero failures. This is isolated function execution, not a complete OS or physical device run. An initial overly broad harness callback mistook retained argument registers at a later log call for another DPSetValue; matching the known GPSData.Time pointer corrected the harness. No production change was made for that harness issue.
+
+All tests, generated packets, scratch state files and logs remain ignored. These checks prove byte encoding, same-build signal-store snapshots and the time conversion boundary, not full-device hibernation, guest scheduling, physical GPS reception or reliable IPC transport. No guest boot, probe execution, USB operation, image/registry change or GPU change occurred. The existing modified extract-wince-rom submodule and .claude/settings.local.json remain untouched.

@@ -1,0 +1,3 @@
+> Historical research; findings and proposals may have been superseded. Imported 2026-09-10 from `tmp/bin_fields_tests/README.md`. Local paths refer to the original CERF checkout; binaries, logs and test programs are not included.
+
+Run run.cmd here. Includes actual bin-fields Draw/Packet source with instrumented memory service. Inherits capture boundary/opt-in tests and adds low extent2/3 across no flags, FETCH, RESET, both, and reserved masks; verifies successful unflagged helper, rejection classifications, and no bin memory reads for flagged/malformed operands. No hardware faceness semantics are assumed. Tests intentionally uncommitted.

@@ -1,0 +1,19 @@
+> Historical research; findings and proposals may have been superseded. Imported 2026-09-10 from `tmp/gles2_cts_port/assessment.md`. Local paths refer to the original CERF checkout; binaries, logs and test programs are not included.
+
+# GLES2 CTS CE port assessment
+
+Pinned release: opengl-es-cts-3.2.11.0. Annotated tag8f73ed6eb47a972bea6db2414f039a2de4985edc resolves to commit66956d195169596472e956e3aebf2df8e3bd960d. Primary repository: https://github.com/KhronosGroup/VK-GL-CTS. Original sparse checkout is preserved under upstream with LICENSE/NOTICE; no upstream sources or tests are committed into CERF.
+
+Concrete full-source build attempt: compile_upstream.ps1 compiles the original modules/gles2/functional/es2fRasterizationTests.cpp using CERF tools/build_ce_app.ps1 ARMV4I interworking and CE6 subsystem. First diagnostics were missing CPU/endian detection; explicit ARM/little-endian platform definitions resolve those. Current reproducible blocker: framework/delibs/debase/deDefs.h:178 includes stdint.h, absent from the CE SDK. Separately deDefs.hpp:34 requires type_traits and CFlags.cmake:49/85 requires C++17. clarm.exe reports compiler12.20.9409, copyright2001; this is eVC-era compiler, not VS9. A stdint shim alone cannot make this C++17 framework build. Low-level WINCE branches exist in deDefs.c/deString.c and win32 thread primitives, so claiming there is no CE support anywhere would be wrong. No complete current CE platform/context runner was established.
+
+Relevant primary source locations:
+- https://github.com/KhronosGroup/VK-GL-CTS/blob/66956d195169596472e956e3aebf2df8e3bd960d/framework/delibs/cmake/CFlags.cmake#L49
+- https://github.com/KhronosGroup/VK-GL-CTS/blob/66956d195169596472e956e3aebf2df8e3bd960d/framework/delibs/decpp/deDefs.hpp#L34
+- https://github.com/KhronosGroup/VK-GL-CTS/blob/66956d195169596472e956e3aebf2df8e3bd960d/modules/gles2/functional/es2fRasterizationTests.cpp#L1430-L1477
+The actual culling test requires generated geometry, BaseRenderingCase rendering, tcu Surface/image helpers, and verifyTriangleGroupRasterization(...VERIFICATIONMODE_WEAK). A locally invented pixel classifier would not preserve that upstream test.
+
+Working bounded deliverable: the native C runner in the dedicated branch accepts an uncommitted external case source. negative_fragment_cases.c adapts two upstream negative raster API cases, preserving glCullFace(-1)/glFrontFace(-1) and expected GL_INVALID_ENUM. Only dispatch/status/error collection is replaced; GLenum conversion is explicit for the older C compiler. Case identifiers and source revision are logged; it expressly does not claim a full or official CTS run. Build succeeded as a12800-byte ARM CE executable. No physical or CERF GPU run has occurred, therefore no hardware pass/fail count exists yet.
+
+Validation: actual main.c host harness passes USB folder collision handling, partial writes, flush/close errors, cancellation and no internal fallback. Actual adapted-case harness passes argument/error checking, failed-case accounting, uncleared errors, missing exports, cancellation and log failure. PE inspection confirms ARM CE subsystem and27 imported symbols exist in original SYNC2 ROM. These host checks validate the harness, not GPU conformance.
+
+Next useful subsets: extend exact negative fragment state cases (blend equation/function and line width); adapt initial/default cull/front-face state-query cases while preserving all query modes. For rendered culling, choose between a verified modern CE-compatible C++/stdlib toolchain with full upstream verifier and a carefully scoped port of that verifier/dependencies. An older CTS release might reduce language requirements, but must be separately pinned and compiled; no readiness claim has been made for it. Keep image oracles unchanged and run equivalent binaries on physical SYNC2 and CERF before reporting comparable failure counts.
