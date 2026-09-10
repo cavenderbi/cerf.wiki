@@ -141,3 +141,7 @@ Imported 2026-09-10. SHA-256 values identify original local files before wiki fo
 | `tmp/sync2_review_20260904/snapshots/main/files/docs/sync2/oid_values_generated.md` | [Archive-oid-values-generated](Archive-oid-values-generated) | `a7cf612b32b31abed4e77dfe288be6e3304c88a0dd4219703d939a6dc86c905c` |
 | `tmp/sync2_signal_semantics.md` | [Research-sync2-signal-semantics](Research-sync2-signal-semantics) | `8a3b50697cabe6bf6c8b3c47ef25f0807d90e16636603a2eaf9677b14ae1d7be` |
 | `tmp/varying_depth_tests/README.md` | [Research-varying-depth-tests-README](Research-varying-depth-tests-README) | `c0aebc94106e4cc3ea0e0279872e4a84c899101f7f773beb75427505da5db095` |
+
+## Post-import cleanup
+
+On 2026-09-10, 119 imported `tmp/` documentation sources and one identical duplicate were removed after checking source hashes and published wiki pages. Import working copies and packaging artifacts were also removed. Inventory paths remain historical provenance; raw logs, captures, binaries, and unimported files were retained. New documentation is maintained in this separate wiki repository.
