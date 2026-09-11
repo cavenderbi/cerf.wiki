@@ -16,3 +16,5 @@ Documentation copied from the local checkout on 2026-09-10. Research entries ret
 - [A2xx implementation plan](A2xx-implementation-plan) — Separate implementation stages for missing opcodes, semantic issues and integration requirements.
 
 - [A2xx stage branches](A2xx-stage-branches) — Branch bases, implementation status, validation results and evidence blockers.
+
+- [A2xx PR stack repair plan](A2xx-PR-stack-repair-plan) — Linearize stage branches while preserving the validated production tree.

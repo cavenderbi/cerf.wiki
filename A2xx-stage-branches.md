@@ -1,5 +1,7 @@
 # A2xx implementation stage branches
 
+**Stack repair pending:** the prerequisite bundles below are not a linear PR stack. Follow the [PR stack repair plan](A2xx-PR-stack-repair-plan) before opening stage PRs.
+
 The implementation starts at `imx51-gpu-additions` (`4526990e4759922f0cad701c404c223fcb6ad912`). See the [implementation plan](A2xx-implementation-plan), [original baseline audit](A2xx-CERF-implementation-comparison), and [opcode reference](A2xx-shader-opcode-reference).
 
 **42 individual stage branches contain changes, with a separate combined Z01 branch.** The stage branches now contain implementations for the missing opcode paths, plus focused semantic fixes. **Opcode dispatch coverage is not full hardware conformance.** The remaining resource/mode restrictions and provisional models are listed below. F01 and F04 are qualification work with no standalone production delta; their reserved branches remain at the base. A03, C10 and C11 qualify existing behavior in source comments.
