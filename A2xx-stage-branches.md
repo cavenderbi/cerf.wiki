@@ -55,7 +55,7 @@ Each row is exactly one commit relative to its listed base. The largest diff is 
 | 41 | A03 | `codex/a2xx-a03-dot2add` | `codex/a2xx-i03-predicate-semantics` | `3508d10e` | 1 file changed, 2 insertions(+) | Existing C.x addend qualified with nonuniform/swizzled operands; Xenia model comment only. |
 | 42 | I05 | `codex/a2xx-i05-numerical-semantics` | `codex/a2xx-a03-dot2add` | `af087ca7` | 1 file changed, 15 insertions(+), 8 deletions(-) | Shared legacy multiply: zero/subnormal input produces +0 across multiply/MAD/dot/DST/CONST; FP16/rounding/transcendental precision remain unqualified. |
 
-F01 (`codex/a2xx-f01-fixtures`) and F04 (`codex/a2xx-f04-texture-contract`) remain qualification-only reservations at the root, with no empty PRs. Their validation and implementation work is represented by the stage tests and texture stages. Z01 (`codex/a2xx-z01-integration-audit`) points at the same final tip as I05 and is an audit reference, **not another aggregate PR**.
+F01 and F04 are qualification records only. Their empty placeholder branches have been removed; neither needs a branch or PR. Their validation and implementation work is represented by the stage tests and texture stages. Z01 (`codex/a2xx-z01-integration-audit`) points at the same final tip as I05 and is an audit reference, **not another aggregate PR**.
 
 Old stage and prerequisite tips are retained under `refs/codex-backups/a2xx-before-linear/codex/a2xx-*` for recovery. The old prerequisite branches have been removed from the active branch namespace. Existing stage worktrees were reattached to their rebuilt canonical branches; the isolated validation worktree remains detached at the final tip.
 

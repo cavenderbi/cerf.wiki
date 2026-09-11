@@ -183,4 +183,4 @@ Implement **F01, A01 and A02** first: they address a demonstrated valid-instruct
 
 ## Branch delivery status
 
-See the [stage branch ledger](A2xx-stage-branches) for the 45 local stage branches, implemented opcode paths, integration validation and remaining mode restrictions. Tests remain uncommitted. Mesa executable behavior is sufficient implementation evidence; explicitly labeled related-hardware models cover details it does not specify. Hardware precision and unsupported resource modes remain separate qualifications, not a reason to leave supported opcode paths empty.
+See the [stage branch ledger](A2xx-stage-branches) for the 42 implementation branches and final audit reference, implemented opcode paths, integration validation and remaining mode restrictions. Tests remain uncommitted. Mesa executable behavior is sufficient implementation evidence; explicitly labeled related-hardware models cover details it does not specify. Hardware precision and unsupported resource modes remain separate qualifications, not a reason to leave supported opcode paths empty.
