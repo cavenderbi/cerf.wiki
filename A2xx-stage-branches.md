@@ -1,66 +1,63 @@
 # A2xx implementation stage branches
 
-**Stack repair pending:** the prerequisite bundles below are not a linear PR stack. Follow the [PR stack repair plan](A2xx-PR-stack-repair-plan) before opening stage PRs.
+The local stage branches form one linear stack rooted at `imx51-gpu-additions` (`4526990e4759922f0cad701c404c223fcb6ad912`). **Each of the 42 stage PRs has one base: the immediately preceding stage branch.** The first targets `imx51-gpu-additions`. There are no merge commits above that root and no prerequisite bundle branches.
 
-The implementation starts at `imx51-gpu-additions` (`4526990e4759922f0cad701c404c223fcb6ad912`). See the [implementation plan](A2xx-implementation-plan), [original baseline audit](A2xx-CERF-implementation-comparison), and [opcode reference](A2xx-shader-opcode-reference).
+Final tip: `af087ca7`. Its full Git tree is **identical** to the previously validated integration `e6242159` (tree `6b8827a1c7ae054da28cd31edf19e68f50db48c7`). The [stack repair plan](A2xx-PR-stack-repair-plan) is complete. The [implementation plan](A2xx-implementation-plan) and [original baseline comparison](A2xx-CERF-implementation-comparison) distinguish opcode implementation from remaining hardware/mode qualifications.
 
-**42 individual stage branches contain changes, with a separate combined Z01 branch.** The stage branches now contain implementations for the missing opcode paths, plus focused semantic fixes. **Opcode dispatch coverage is not full hardware conformance.** The remaining resource/mode restrictions and provisional models are listed below. F01 and F04 are qualification work with no standalone production delta; their reserved branches remain at the base. A03, C10 and C11 qualify existing behavior in source comments.
+Code branches remain local; no PRs were opened. No tests or documentation were committed in the code repository. The wiki is published separately. The original checkout remains on `sync2-ilp-signals` with its unrelated changes preserved.
 
-All branches are local. No tests, runners, binaries or documentation files were committed to the code branches; nothing was pushed and no PRs were opened. The original checkout remains on `sync2-ilp-signals` with its unrelated changes preserved.
+## PR order and single review bases
 
-## Stage branches and review bases
+Each row is exactly one commit relative to its listed base. The largest diff is I02 at **248 additions / 139 deletions** (387 changed lines). MOVAv's correction is folded into A06. Relative addressing and the per-lane derivative correction are combined in I01.
 
-Diff sizes are against the intended review base, not cumulative dependency totals. The integration branch is an aggregate for validation; it should not be submitted as an additional independent PR alongside the stage stack. The largest individual implementation stage is I02 at **248 additions / 139 deletions**.
+| Order | Stage | Branch | PR base | Tip | Diff | Delivered behavior / qualification |
+|---:|---|---|---|---|---|---|
+| 1 | A01 | `codex/a2xx-a01-dot4` | `imx51-gpu-additions` | `5c35f624` | 1 file changed, 1 insertion(+), 1 deletion(-) | DOT4 omits unused source3; paired scalar source remains live. |
+| 2 | A02 | `codex/a2xx-a02-dot3` | `codex/a2xx-a01-dot4` | `55383ad0` | 1 file changed, 1 insertion(+), 1 deletion(-) | DOT3 omits unused source3; XYZ dot and paired scalar checked. |
+| 3 | F02 | `codex/a2xx-f02-scalar-contract` | `codex/a2xx-a02-dot3` | `0ba328d5` | 1 file changed, 13 insertions(+) | Active opcode and reserved/NONE validation implemented. Scalar W/Z, PREV, masks and predication locally qualified; arbitrary hardware PREV details remain unmeasured. |
+| 4 | F03 | `codex/a2xx-f03-control-flow` | `codex/a2xx-f02-scalar-contract` | `6071c8e5` | 1 file changed, 8 insertions(+), 3 deletions(-) | CF extent/empty-clause validation implemented; remaining semantics delivered by C stages. Mode1 and exact hardware limits remain restricted. |
+| 5 | C03 | `codex/a2xx-c03-cond-jmp` | `codex/a2xx-f03-control-flow` | `52b36b65` | 1 file changed, 10 insertions(+), 1 deletion(-) | Taken-target checks with supported absolute mode and conservative direction checks. |
+| 6 | T11 | `codex/a2xx-t11-vertex-fetch` | `codex/a2xx-c03-cond-jmp` | `f4999d0c` | 1 file changed, 43 insertions(+), 11 deletions(-) | Integer/binary16 vertex formats, signed/normalized and exponent conversion; relative operands added by I01. Packed/alternate fraction modes remain open. |
+| 7 | T10 | `codex/a2xx-t10-texture-modes` | `codex/a2xx-t11-vertex-fetch` | `7b3fecd4` | 1 file changed, 5 insertions(+), 2 deletions(-) | Point mip/spatial modes added on existing layouts. Independent min/mag, offsets/bias and broader resource formats remain unsupported. |
+| 8 | A13 | `codex/a2xx-a13-cube` | `codex/a2xx-t10-texture-modes` | `bc8faa37` | 1 file changed, 18 insertions(+), 1 deletion(-) | CUBE T/S/2major/face for Mesa ZZXY/YXZZ inputs; finite nonzero coherent operands required; T03 consumer. |
+| 9 | T01 | `codex/a2xx-t01-set-lod` | `codex/a2xx-a13-cube` | `d1fb6996` | 2 files changed, 9 insertions(+) | Invocation-local scalar LOD setter with predicate and component selection. |
+| 10 | T02 | `codex/a2xx-t02-sample-lod` | `codex/a2xx-t01-set-lod` | `bfbeb9fc` | 3 files changed, 22 insertions(+), 12 deletions(-) | RegLOD1 explicit override or additive computed bias; modes2/3 rejected. |
+| 11 | C01 | `codex/a2xx-c01-cond-exec-end` | `codex/a2xx-t02-sample-lod` | `8a148bf1` | 1 file changed, 2 insertions(+), 1 deletion(-) | Boolean conditional END uses clause-entry eligibility. |
+| 12 | C02 | `codex/a2xx-c02-cond-pred-exec-end` | `codex/a2xx-c01-cond-exec-end` | `d670ae6d` | 1 file changed, 1 insertion(+), 1 deletion(-) | Predicate conditional END uses entry predicate even when body changes predicate. |
+| 13 | C08 | `codex/a2xx-c08-pred-clean` | `codex/a2xx-c02-cond-pred-exec-end` | `6a62fb65` | 1 file changed, 3 insertions(+), 1 deletion(-) | Boolean-conditioned CLEAN executes synchronously without clearing predicate. |
+| 14 | C09 | `codex/a2xx-c09-pred-clean-end` | `codex/a2xx-c08-pred-clean` | `7bf090ba` | 1 file changed, 1 insertion(+), 2 deletions(-) | CLEAN END applies conditional entry/termination model. |
+| 15 | C06 | `codex/a2xx-c06-cond-call` | `codex/a2xx-c09-pred-clean-end` | `1ccf138b` | 1 file changed, 8 insertions(+), 2 deletions(-) | Conditional/forced call with return stack and emulator safety budget. |
+| 16 | C07 | `codex/a2xx-c07-return` | `codex/a2xx-c06-cond-call` | `d6f87c37` | 1 file changed, 8 insertions(+) | Return pops saved PC; empty stack falls through under adopted Xenia model. |
+| 17 | I04 | `codex/a2xx-i04-kill-exports` | `codex/a2xx-c07-return` | `31322fa8` | 1 file changed, 7 insertions(+), 1 deletion(-) | Killed invocations clear buffered exports; I02 helpers suppress subsequent outputs. Vertex kill and broader memory descriptors remain restricted. |
+| 18 | A07 | `codex/a2xx-a07-mul-const-0` | `codex/a2xx-i04-kill-exports` | `44b420af` | 1 file changed, 18 insertions(+), 5 deletions(-) | MUL_CONST_0 special constant/temp decoding, W/X component selection and common negate. |
+| 19 | A08 | `codex/a2xx-a08-mul-const-1` | `codex/a2xx-a07-mul-const-0` | `ae2a33a9` | 1 file changed, 2 insertions(+), 2 deletions(-) | MUL_CONST_1 adds opcode-parity temporary index bit. |
+| 20 | A09 | `codex/a2xx-a09-add-const-0` | `codex/a2xx-a08-mul-const-1` | `99c5acc5` | 1 file changed, 2 insertions(+), 1 deletion(-) | ADD_CONST_0 uses shared special operand decoding. |
+| 21 | A10 | `codex/a2xx-a10-add-const-1` | `codex/a2xx-a09-add-const-0` | `785e3cd4` | 1 file changed, 2 insertions(+), 2 deletions(-) | ADD_CONST_1 parity variant. |
+| 22 | A11 | `codex/a2xx-a11-sub-const-0` | `codex/a2xx-a10-add-const-1` | `85724daf` | 1 file changed, 2 insertions(+), 1 deletion(-) | SUB_CONST_0 computes constant minus temporary. |
+| 23 | A12 | `codex/a2xx-a12-sub-const-1` | `codex/a2xx-a11-sub-const-0` | `371cdea6` | 1 file changed, 2 insertions(+), 2 deletions(-) | SUB_CONST_1 parity variant. |
+| 24 | C04 | `codex/a2xx-c04-loop-start` | `codex/a2xx-a12-sub-const-1` | `4721f9fd` | 2 files changed, 20 insertions(+) | Loop entry, zero-count skip, count/start/step fields and nested saved iterator. |
+| 25 | C05 | `codex/a2xx-c05-loop-end` | `codex/a2xx-c04-loop-start` | `e1900c74` | 1 file changed, 13 insertions(+), 1 deletion(-) | Loop progression/restoration and indexed I01 consumers; reserved loop flags rejected. |
+| 26 | T03 | `codex/a2xx-t03-sample-cube` | `codex/a2xx-c05-loop-end` | `5c5915c9` | 1 file changed, 18 insertions(+), 1 deletion(-) | Linear six-face base-only cube sampling; tiled/mipped cubes remain rejected. |
+| 27 | I02 | `codex/a2xx-i02-derivatives` | `codex/a2xx-t03-sample-cube` | `ef993c7a` | 4 files changed, 248 insertions(+), 139 deletions(-) | Quad execution supplies post-ALU finite differences; helpers suppress exports. Relative-operand integration follows in I01. |
+| 28 | C10 | `codex/a2xx-c10-alloc` | `codex/a2xx-i02-derivatives` | `7582864f` | 1 file changed, 6 insertions(+), 1 deletion(-) | ALLOC explicitly justified as no additional storage in sequential interpreter. |
+| 29 | C11 | `codex/a2xx-c11-fetch-done` | `codex/a2xx-c10-alloc` | `a19f677e` | 1 file changed, 6 insertions(+), 1 deletion(-) | Fetch-done explicitly justified as synchronous scheduling no-op. |
+| 30 | T04 | `codex/a2xx-t04-gradients-h` | `codex/a2xx-c11-fetch-done` | `1b1cf394` | 4 files changed, 15 insertions(+), 3 deletions(-) | Horizontal XYZ explicit gradients and sample consumer; zero defaults. |
+| 31 | T05 | `codex/a2xx-t05-gradients-v` | `codex/a2xx-t04-gradients-h` | `91611275` | 1 file changed, 3 insertions(+), 2 deletions(-) | Independent vertical XYZ explicit gradients and consumer. |
+| 32 | T06 | `codex/a2xx-t06-get-gradients` | `codex/a2xx-t05-gradients-v` | `dff1b452` | 1 file changed, 12 insertions(+), 1 deletion(-) | Gradient query returns dx.x,dy.x,dx.y,dy.y from I02 quad values. |
+| 33 | A04 | `codex/a2xx-a04-movas` | `codex/a2xx-t06-get-gradients` | `cdc3ae21` | 3 files changed, 11 insertions(+), 2 deletions(-) | Rounded scalar MOVA saturates a0 to -256..255; MAX W/Z result; zero-mask side effect and I01 consumers. |
+| 34 | A05 | `codex/a2xx-a05-mova-floor` | `codex/a2xx-a04-movas` | `2474a732` | 1 file changed, 2 insertions(+), 3 deletions(-) | Floor scalar MOVA variant with negative/boundary/nonfinite tests. |
+| 35 | A06 | `codex/a2xx-a06-movav` | `codex/a2xx-a05-mova-floor` | `fea5e759` | 1 file changed, 7 insertions(+), 3 deletions(-) | Vector MOVA writes a0 from A.w and MAX(A,B) output; old-address paired operands preserved by I01. |
+| 36 | I01 | `codex/a2xx-i01-relative-addressing` | `codex/a2xx-a06-movav` | `0af2ff2c` | 2 files changed, 64 insertions(+), 34 deletions(-) | Bounded a0/loop operands and relative FETCH, including per-lane quad source resolution and predicated-off invalid-index handling. |
+| 37 | T07 | `codex/a2xx-t07-get-lod` | `codex/a2xx-i01-relative-addressing` | `2398ad2b` | 2 files changed, 23 insertions(+), 10 deletions(-) | Shared implicit computed LOD query; unbiased/unclamped X, YZW zero. |
+| 38 | T08 | `codex/a2xx-t08-get-weights` | `codex/a2xx-t07-get-lod` | `e389a7e6` | 2 files changed, 13 insertions(+), 5 deletions(-) | Spatial lower-mip weights XY, Z zero, mip fraction W; queries avoid texture RAM. |
+| 39 | T09 | `codex/a2xx-t09-border-frac` | `codex/a2xx-t08-get-weights` | `ccb8db07` | 2 files changed, 6 insertions(+), 2 deletions(-) | Border contribution query returns zero for supported repeat/mirror/edge wraps. Actual border modes remain unsupported. |
+| 40 | I03 | `codex/a2xx-i03-predicate-semantics` | `codex/a2xx-t09-border-frac` | `5cd3e053` | 1 file changed, 2 insertions(+), 2 deletions(-) | Paired vector then scalar predicate writes with scalar priority; nested/nonuniform/zero-mask fixtures. |
+| 41 | A03 | `codex/a2xx-a03-dot2add` | `codex/a2xx-i03-predicate-semantics` | `3508d10e` | 1 file changed, 2 insertions(+) | Existing C.x addend qualified with nonuniform/swizzled operands; Xenia model comment only. |
+| 42 | I05 | `codex/a2xx-i05-numerical-semantics` | `codex/a2xx-a03-dot2add` | `af087ca7` | 1 file changed, 15 insertions(+), 8 deletions(-) | Shared legacy multiply: zero/subnormal input produces +0 across multiply/MAD/dot/DST/CONST; FP16/rounding/transcendental precision remain unqualified. |
 
-| Stage | Local branch | Review base | Tip | Diff | Delivered behavior / qualification |
-|---|---|---|---|---|---|
-| F01 | `codex/a2xx-f01-fixtures` | `imx51-gpu-additions` | `4526990e` | No standalone delta | Local regression fixtures complete; no code commit because tests remain uncommitted. |
-| F02 | `codex/a2xx-f02-scalar-contract` | `imx51-gpu-additions` | `1fe6c00b` | 1 file changed, 13 insertions(+) | Active opcode and reserved/NONE validation implemented. Scalar W/Z, PREV, masks and predication locally qualified; arbitrary hardware PREV details remain unmeasured. |
-| F03 | `codex/a2xx-f03-control-flow` | `imx51-gpu-additions` | `68d5e75f` | 1 file changed, 8 insertions(+), 3 deletions(-) | CF extent/empty-clause validation implemented; remaining semantics delivered by C stages. Mode1 and exact hardware limits remain restricted. |
-| F04 | `codex/a2xx-f04-texture-contract` | `imx51-gpu-additions` | `4526990e` | No standalone delta | LOD/gradient contract implemented and tested through T01–T09/I02; no separate production delta. RegLOD2/3 remain rejected. |
-| A01 | `codex/a2xx-a01-dot4` | `imx51-gpu-additions` | `a1eb57a2` | 1 file changed, 1 insertion(+), 1 deletion(-) | DOT4 omits unused source3; paired scalar source remains live. |
-| A02 | `codex/a2xx-a02-dot3` | `codex/a2xx-a01-dot4` | `86472c78` | 1 file changed, 1 insertion(+), 1 deletion(-) | DOT3 omits unused source3; XYZ dot and paired scalar checked. |
-| A03 | `codex/a2xx-a03-dot2add` | `codex/a2xx-i03-predicate-semantics` | `a7d2ea44` | 1 file changed, 2 insertions(+) | Existing C.x addend qualified with nonuniform/swizzled operands; Xenia model comment only. |
-| A04 | `codex/a2xx-a04-movas` | `codex/a2xx-f02-scalar-contract` | `5c8226fe` | 2 files changed, 11 insertions(+), 2 deletions(-) | Rounded scalar MOVA saturates a0 to -256..255; MAX W/Z result; zero-mask side effect and I01 consumers. |
-| A05 | `codex/a2xx-a05-mova-floor` | `codex/a2xx-a04-movas` | `53a3cc53` | 1 file changed, 3 insertions(+), 2 deletions(-) | Floor scalar MOVA variant with negative/boundary/nonfinite tests. |
-| A06 | `codex/a2xx-a06-movav` | `codex/a2xx-a05-mova-floor` | `5a148280` | 1 file changed, 7 insertions(+), 3 deletions(-) | Vector MOVA writes a0 from A.w and MAX(A,B) output; old-address paired operands preserved by I01. |
-| A07 | `codex/a2xx-a07-mul-const-0` | `codex/a2xx-f02-scalar-contract` | `749464ec` | 1 file changed, 18 insertions(+), 5 deletions(-) | MUL_CONST_0 special constant/temp decoding, W/X component selection and common negate. |
-| A08 | `codex/a2xx-a08-mul-const-1` | `codex/a2xx-a07-mul-const-0` | `43d122af` | 1 file changed, 2 insertions(+), 2 deletions(-) | MUL_CONST_1 adds opcode-parity temporary index bit. |
-| A09 | `codex/a2xx-a09-add-const-0` | `codex/a2xx-a08-mul-const-1` | `58d4483d` | 1 file changed, 2 insertions(+), 1 deletion(-) | ADD_CONST_0 uses shared special operand decoding. |
-| A10 | `codex/a2xx-a10-add-const-1` | `codex/a2xx-a09-add-const-0` | `ad6ced06` | 1 file changed, 2 insertions(+), 2 deletions(-) | ADD_CONST_1 parity variant. |
-| A11 | `codex/a2xx-a11-sub-const-0` | `codex/a2xx-a10-add-const-1` | `e90f192e` | 1 file changed, 2 insertions(+), 1 deletion(-) | SUB_CONST_0 computes constant minus temporary. |
-| A12 | `codex/a2xx-a12-sub-const-1` | `codex/a2xx-a11-sub-const-0` | `7b1e129c` | 1 file changed, 2 insertions(+), 2 deletions(-) | SUB_CONST_1 parity variant. |
-| A13 | `codex/a2xx-a13-cube` | `codex/a2xx-f02-scalar-contract` | `61c9e046` | 1 file changed, 18 insertions(+), 1 deletion(-) | CUBE T/S/2major/face for Mesa ZZXY/YXZZ inputs; finite nonzero coherent operands required; T03 consumer. |
-| C01 | `codex/a2xx-c01-cond-exec-end` | `codex/a2xx-c03-cond-jmp` | `9d8c4f52` | 1 file changed, 2 insertions(+), 1 deletion(-) | Boolean conditional END uses clause-entry eligibility. |
-| C02 | `codex/a2xx-c02-cond-pred-exec-end` | `codex/a2xx-c01-cond-exec-end` | `39b48652` | 1 file changed, 1 insertion(+), 1 deletion(-) | Predicate conditional END uses entry predicate even when body changes predicate. |
-| C03 | `codex/a2xx-c03-cond-jmp` | `codex/a2xx-f03-control-flow` | `a1e95f13` | 1 file changed, 10 insertions(+), 1 deletion(-) | Taken-target checks with supported absolute mode and conservative direction checks. |
-| C04 | `codex/a2xx-c04-loop-start` | `codex/a2xx-c07-return` | `39acd0ce` | 2 files changed, 20 insertions(+) | Loop entry, zero-count skip, count/start/step fields and nested saved iterator. |
-| C05 | `codex/a2xx-c05-loop-end` | `codex/a2xx-c04-loop-start` | `9a9c36ec` | 1 file changed, 13 insertions(+), 1 deletion(-) | Loop progression/restoration and indexed I01 consumers; reserved loop flags rejected. |
-| C06 | `codex/a2xx-c06-cond-call` | `codex/a2xx-c09-pred-clean-end` | `4f445bc1` | 1 file changed, 8 insertions(+), 2 deletions(-) | Conditional/forced call with return stack and emulator safety budget. |
-| C07 | `codex/a2xx-c07-return` | `codex/a2xx-c06-cond-call` | `1cf72912` | 1 file changed, 8 insertions(+) | Return pops saved PC; empty stack falls through under adopted Xenia model. |
-| C08 | `codex/a2xx-c08-pred-clean` | `codex/a2xx-c02-cond-pred-exec-end` | `b95063cd` | 1 file changed, 3 insertions(+), 1 deletion(-) | Boolean-conditioned CLEAN executes synchronously without clearing predicate. |
-| C09 | `codex/a2xx-c09-pred-clean-end` | `codex/a2xx-c08-pred-clean` | `3a4486cd` | 1 file changed, 1 insertion(+), 2 deletions(-) | CLEAN END applies conditional entry/termination model. |
-| C10 | `codex/a2xx-c10-alloc` | `codex/a2xx-c05-loop-end` | `43a8d326` | 1 file changed, 7 insertions(+), 1 deletion(-) | ALLOC explicitly justified as no additional storage in sequential interpreter. |
-| C11 | `codex/a2xx-c11-fetch-done` | `codex/a2xx-c10-alloc` | `ad059da3` | 1 file changed, 6 insertions(+), 1 deletion(-) | Fetch-done explicitly justified as synchronous scheduling no-op. |
-| T01 | `codex/a2xx-t01-set-lod` | `codex/a2xx-t10-texture-modes` | `5f71c1af` | 2 files changed, 9 insertions(+) | Invocation-local scalar LOD setter with predicate and component selection. |
-| T02 | `codex/a2xx-t02-sample-lod` | `codex/a2xx-t01-set-lod` | `be1069d6` | 3 files changed, 22 insertions(+), 12 deletions(-) | RegLOD1 explicit override or additive computed bias; modes2/3 rejected. |
-| T03 | `codex/a2xx-t03-sample-cube` | `codex/a2xx-t02-sample-lod` | `1aed0518` | 1 file changed, 18 insertions(+), 1 deletion(-) | Linear six-face base-only cube sampling; tiled/mipped cubes remain rejected. |
-| T04 | `codex/a2xx-t04-gradients-h` | `codex/a2xx-t03-sample-cube` | `b294c379` | 3 files changed, 15 insertions(+), 3 deletions(-) | Horizontal XYZ explicit gradients and sample consumer; zero defaults. |
-| T05 | `codex/a2xx-t05-gradients-v` | `codex/a2xx-t04-gradients-h` | `39b68d33` | 1 file changed, 3 insertions(+), 2 deletions(-) | Independent vertical XYZ explicit gradients and consumer. |
-| T06 | `codex/a2xx-t06-get-gradients` | `codex/a2xx-t05-gradients-v` | `c51cc83b` | 1 file changed, 12 insertions(+), 1 deletion(-) | Gradient query returns dx.x,dy.x,dx.y,dy.y from I02 quad values. |
-| T07 | `codex/a2xx-t07-get-lod` | `codex/a2xx-t06-get-gradients` | `fb6a518a` | 2 files changed, 23 insertions(+), 10 deletions(-) | Shared implicit computed LOD query; unbiased/unclamped X, YZW zero. |
-| T08 | `codex/a2xx-t08-get-weights` | `codex/a2xx-t07-get-lod` | `d470061f` | 2 files changed, 13 insertions(+), 5 deletions(-) | Spatial lower-mip weights XY, Z zero, mip fraction W; queries avoid texture RAM. |
-| T09 | `codex/a2xx-t09-border-frac` | `codex/a2xx-t08-get-weights` | `aeededdd` | 2 files changed, 6 insertions(+), 2 deletions(-) | Border contribution query returns zero for supported repeat/mirror/edge wraps. Actual border modes remain unsupported. |
-| T10 | `codex/a2xx-t10-texture-modes` | `imx51-gpu-additions` | `1bb3e2a4` | 1 file changed, 5 insertions(+), 2 deletions(-) | Point mip/spatial modes added on existing layouts. Independent min/mag, offsets/bias and broader resource formats remain unsupported. |
-| T11 | `codex/a2xx-t11-vertex-fetch` | `imx51-gpu-additions` | `21cc0617` | 1 file changed, 43 insertions(+), 11 deletions(-) | Integer/binary16 vertex formats, signed/normalized and exponent conversion; relative operands added by I01. Packed/alternate fraction modes remain open. |
-| I01 | `codex/a2xx-i01-relative-addressing` | `codex/a2xx-i01-prerequisites` | `db0ca9f1` | 1 file changed, 33 insertions(+), 14 deletions(-) | Bounded a0/loop constants, loop-relative temps/dest/FETCH, full-byte constants and old-address snapshots; no speculative wrapping. |
-| I02 | `codex/a2xx-i02-derivatives` | `codex/a2xx-i02-base` | `67286590` | 4 files changed, 248 insertions(+), 139 deletions(-) | Quad execution evaluates nonlinear ALU before derivatives; helpers suppress exports; divergent fetch gradients unavailable. Z01 handles I01 cross-lane indices. |
-| I03 | `codex/a2xx-i03-predicate-semantics` | `codex/a2xx-predicate-prerequisites` | `ddba79bb` | 1 file changed, 2 insertions(+), 2 deletions(-) | Paired vector then scalar predicate writes with scalar priority; nested/nonuniform/zero-mask fixtures. |
-| I04 | `codex/a2xx-i04-kill-exports` | `imx51-gpu-additions` | `49ed2523` | 1 file changed, 7 insertions(+), 1 deletion(-) | Killed invocations clear buffered exports; I02 helpers suppress subsequent outputs. Vertex kill and broader memory descriptors remain restricted. |
-| I05 | `codex/a2xx-i05-numerical-semantics` | `codex/a2xx-a03-dot2add` | `a1943d87` | 1 file changed, 15 insertions(+), 8 deletions(-) | Shared legacy multiply: zero/subnormal input produces +0 across multiply/MAD/dot/DST/CONST; FP16/rounding/transcendental precision remain unqualified. |
-| Z01 | `codex/a2xx-z01-integration-audit` | `imx51-gpu-additions` | `e6242159` | 6 files changed, 534 insertions(+), 131 deletions(-) | Combined implementation, cross-stage relative quad correction, regression and production syntax audit. |
+F01 (`codex/a2xx-f01-fixtures`) and F04 (`codex/a2xx-f04-texture-contract`) remain qualification-only reservations at the root, with no empty PRs. Their validation and implementation work is represented by the stage tests and texture stages. Z01 (`codex/a2xx-z01-integration-audit`) points at the same final tip as I05 and is an audit reference, **not another aggregate PR**.
 
-The prerequisite branches are fixed local snapshots, not additional deliverables: I01 prerequisites `da5dd392` combines MOVA, CONST and loop stages; I02 base `5c5915c9` combines the previously implemented shader paths; predicate prerequisites `dff1b452` includes quad execution and gradient queries. Later stages may require cherry-pick conflict resolution when combined: the aggregate preserves all stage changes and records the relative-address/quad correction in `f0e2c631`.
+Old stage and prerequisite tips are retained under `refs/codex-backups/a2xx-before-linear/codex/a2xx-*` for recovery. The old prerequisite branches have been removed from the active branch namespace. Existing stage worktrees were reattached to their rebuilt canonical branches; the isolated validation worktree remains detached at the final tip.
 
 ## Combined behavior and limits
 
@@ -79,20 +76,20 @@ Invocation-local address, loop, LOD and explicit-gradient state resets at entry.
 
 The sampler still rejects tiled/mipped cube faces, actual border clamp/color modes, independent min/mag filters, unsupported formats/dimensions, instruction offsets and descriptor LOD bias, register-LOD modes2/3, and extended query controls. Vertex packed formats/alternate signed-fraction conversion remain restricted. Relative indices are checked against supported banks instead of speculatively wrapped. Expanded memory-export descriptors, legal vertex kill, physical-device precision/timing and arbitrary malformed CUBE operands remain outside the delivered subset.
 
-## Validation
+## Validation after stack repair
 
-All harnesses are local and uncommitted. They compile real production sources using MSVC14.44 C++20 `/W4 /WX`; fatal process termination is replaced only in the harness. Counts overlap and must not be added as unique tests.
+All **21 validation commands passed** against `D:/Repositories/cerf/tmp/a2xx-stack-worktree`. Harness copies and runners are uncommitted at `D:/Repositories/cerf/tmp/a2xx-linear-validation`.
 
-| Local harness directory | Result |
+| Directory below validation root | Commands / results |
 |---|---|
-| `D:/Repositories/cerf/tmp/a2xx-final-quad-tests` | 2,558 shader scenarios plus live raster color/depth checks, nonlinear ALU derivatives and killed helpers. |
-| `D:/Repositories/cerf/tmp/a2xx-final-cf-tests` | 303 CF fixtures through Run and again through RunQuad; mixed finished/killed helper check. |
-| `D:/Repositories/cerf/tmp/a2xx-alu-worktree/tmp/integration-checks` | Relative24, CONST2,304, MOVA211, baseline2,550 plus raster before paired-predicate acceptance; final baseline2,549 below, and12 relative-quad cases. |
-| `D:/Repositories/cerf/tmp/a2xx-fetch-worktree/tmp/integration-check` | Ten suites: vertex24, setter8, cube579, gradient query194, weights72, border43; progressively expanded mip/LOD/gradient suite1,492,274. |
-| `D:/Repositories/cerf/tmp/a2xx-final-predicate-tests` | 2,718 paired/nested predicate, nonuniform DOT2ADD and legacy multiply fixtures; final baseline2,549 plus raster. |
+| `quad` | `run.cmd`: 2,558 shader scenarios plus raster color/depth and helper checks. |
+| `cf` | `run.cmd`, `quad.cmd`, `killreview.cmd`: 303 CF fixtures through each path, including mixed finished/killed helpers. |
+| `predicate` | `run.cmd`: 2,718 predicate/DOT2ADD/multiply cases; `baseline.cmd`: 2,549 shader/raster cases. |
+| `alu` | `const_run.cmd`: 2,304; `mova_run.cmd`: 211; `relative_run.cmd`: 24; `quad_relative_run.cmd`: 12; `syntax.cmd`: four production translation units. |
+| Ten `*-check` directories | Each `run.cmd`: vertex24, setter8, cube579, gradient query194, weights72, border43; progressively expanded mip/LOD/gradient suites through 1,492,274 checks. |
 
-Run the corresponding `run.cmd`, `*_run.cmd`, or `syntax.cmd` in its directory. Four production translation units (shader, execution, texture, raster) also pass separate `/Zs` syntax compilation. The project includes source files by wildcard, so the new execution translation unit is automatically included.
+Suites use MSVC14.44 C++20 `/W4 /WX`; production syntax uses `/Zs`. Counts overlap and are not additive. No tests were added to commits.
 
-Final integration tip: `e6242159`. The aggregate changes only six production files (+534/-131); its individual stages remain below500 changed lines. All touched production files remain below the repository's500-line file limit.
+Structural verification checked all 42 immediate-parent relationships, each stage's production-only diff and under-500 changed-line size, zero merge commits, and exact final Git-tree equality. The final aggregate still changes only six production files (+534/-131); all touched production files satisfy the repository's 500-line file limit.
 
-No full application link/build, live-device capture or captured-scene replay was performed. Software tests establish regression behavior under the cited models, not hardware conformance or full completion of every mode in the original plan.
+No full application link/build, live-device capture or captured-scene replay was performed. The repair changes branch organization only; existing sampler restrictions and hardware-precision qualifications still apply.

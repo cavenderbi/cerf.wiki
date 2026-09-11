@@ -1,5 +1,7 @@
 # A2xx PR stack repair plan
 
+**Completed:** 42 consecutive stage commits now each have one immediate predecessor, with no merge commits or prerequisite bundles. Final tip: `af087ca7`. Its Git tree exactly matches `e6242159`. All 21 validation commands passed. Canonical branches and worktrees are updated, old tips are backed up, and code branches remain local. See the [updated branch ledger](A2xx-stage-branches).
+
 Repair the local stage branches into one linear PR stack rooted at `imx51-gpu-additions` (`4526990e`). Each implementation PR will target exactly one preceding stage branch. Preserve the combined production tree at `e6242159`; this is a branch-organization change, not new GPU implementation work.
 
 1. **Preserve the current state.** Record all stage tips and create backup refs before changing branches. Use an isolated worktree and preserve unrelated working-tree changes and uncommitted test harnesses.
