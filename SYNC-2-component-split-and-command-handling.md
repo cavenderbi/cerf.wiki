@@ -276,3 +276,26 @@ Run `./build.ps1` for the normal build. Run `./tools/sync2_component_check.ps1` 
 The normal build passes: **12 succeeded, 0 failed**. The focused check passes **1,294 descriptor round trips and 4,102 codec cases**, plus maximum-size Set payloads, truncated/trailing/unknown-width input, atomic mixed-batch rejection, temperature endpoints, seat cycles, TID-preserving completions, multiple subscribers, reads after writes, immediate feedback without watchdog, execution beyond the log cap, duplicate/out-of-order/wrapped sequences, GPS composite publication, saved component/subscription/pending/partial-frame state, and independent component resets.
 
 These checks do not replace guest acceptance. The user is handling touchscreen testing. Still pending: visible temperature round trip, every control on the actual skin, voice mappings, measured guest feedback latency, full emulator snapshot/resume, and navigation/ambient runtime regression. No additional emulator boot, NAND copy, or disk-image modification was performed for this split handoff.
+
+## State-aware widget icons
+
+Implementation commit: `89ee78f4` on `sync2-ilp-signals`.
+
+The component widgets now load the authored SVG artwork through CERF's existing compiled ICO resources and `HostIconCache`, replacing the old circle/chip placeholders. Each resource contains independently rendered 16/20/24/32/48/64/256-pixel images. The art follows the existing `board.svg`, `microphone.svg` and `sd_map.svg` palette and outlines. The GPS signal arcs are rotated **90 degrees clockwise**, in both available and unavailable variants, so they radiate outward from the satellite.
+
+| Component | Display rule |
+| --- | --- |
+| Climate | Neutral metallic fan when power is known on; blue fan when power is on and A/C or Max A/C is enabled; muted fan when power is off; slash when power is unreported. Off/unknown power takes priority over any retained A/C value. |
+| GPS | Blue/gold satellite with solid arcs when a fix is present; muted satellite with dashed arcs when no fix is reported. |
+| Outside temperature | Blue liquid below 0 Celsius, neutral liquid at exactly 0 Celsius, warm liquid above 0 Celsius. Invalid reading uses an empty thermometer and question-mark badge; not reported uses an empty thermometer with a slash. |
+| ILP diagnostics | Linked chips with CERF's existing RX/TX activity indicators. An amber exclamation badge appears after an unsupported, invalid, unavailable or malformed request and remains until dismissed. |
+
+These are **presentation policies**, not new firmware semantics. In particular, blue climate means **A/C enabled**, as the tooltip states; it does not prove that a compressor is actively cooling. The model has no physical heating-output state, so the widget does not infer an orange heating icon from a requested temperature. The thermometer's zero-Celsius palette boundary is a display convention; its drawn liquid height is symbolic, not a second numeric gauge. Invalid, unreported and a valid zero remain distinct.
+
+The ILP channel now exposes received/sent message counters in addition to its existing outcome counters. Receipt increments for every payload delivered to the ILP channel, including non-Set requests and malformed input. Sent counts increment after UART enqueue of ILP replies/indications. The widget observes those counters from its existing UI poll and uses `HostWidget::MarkRx` / `MarkTx`; it introduces no timer, worker or protocol-to-widget dependency. CERF's existing activity dots are red for RX and green for TX, and fade through the status bar's normal polling mechanism. Transport ACKs and duplicate frames suppressed before ILP dispatch do not count as new ILP messages.
+
+**Dismiss rejection indicator** acknowledges the failures visible when the menu was built. It clears only the badge, preserving every diagnostic counter. A later rejection lights the badge again, including one that arrives while the menu is open. Diagnostic counters and dismissal are process-lifetime UI information; hardware snapshot layout remains version 19. Existing component revisions continue to trigger icon and tooltip refresh after guest requests, host controls and restore.
+
+Validation: normal build **12 succeeded, 0 failed**; the focused production-method check passes, including the real climate/ambient icon selectors and ILP message counters. All **13 resources** were inspected in the built `cerf.exe` and each contains **7 image sizes**. SVGs were visually reviewed at enlarged and native 16/24-pixel sizes on light and dark backgrounds. Runtime touchscreen testing remains with the user.
+
+Implementation references: `cerf/host/host_icon_cache.cpp`, `cerf/host/host_widget.cpp`, `cerf/host/host_status_bar.cpp`, `tools/make_icons.py`, and the climate/GPS/ambient snapshots and ILP outcomes described above. Art-source references are also retained in the SVG comments; the state-selector comments link to this presentation policy.
