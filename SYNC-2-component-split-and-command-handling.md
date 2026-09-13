@@ -249,7 +249,7 @@ The extracted Climate.swf `Plugins.ClimatePluginConst`, `ClimateControl_CGEA_1_2
 
 ### Availability, host controls and explicit limitations
 
-No new climate values are reported automatically at startup. The host can choose **Initialize climate: 21 °C, power on** to establish an explicit test state before relative commands. Absolute driver temperature also works from unavailable state. The preset initializes other climate indicators to off and front fan to 1; it is a host-selected scenario, not a discovered vehicle power-on default.
+Fresh climate-controller startup automatically applies the CERF comfort scenario described under [Automatic climate initialization](#automatic-climate-initialization). All four temperature setpoints start at 21 °C, power is on, and front fan is 1. The host menu can reapply it with **Reset climate: all zones 21 °C, power on**. Restored state and explicit unavailable values remain authoritative. These are emulator scenario defaults, not discovered vehicle power-on values.
 
 All previously exposed climate status values remain editable through the owning component. Menus provide meaningful temperature, button, seat and fan choices; **Raw status override** retains the descriptor's full raw domain. Rear-right temperature remains labelled raw because its display conversion was not established by the same formatter path. Raw settings change the component itself rather than creating a parallel ILP authority; later accepted commands can replace those values. Setting the Auto field also sets its two companion Auto indicators. Driver and fan overrides remain explicit fields; accepted guest driver/fan changes clear them.
 
@@ -299,3 +299,19 @@ The ILP channel now exposes received/sent message counters in addition to its ex
 Validation: normal build **12 succeeded, 0 failed**; the focused production-method check passes, including the real climate/ambient icon selectors and ILP message counters. All **13 resources** were inspected in the built `cerf.exe` and each contains **7 image sizes**. SVGs were visually reviewed at enlarged and native 16/24-pixel sizes on light and dark backgrounds. Runtime touchscreen testing remains with the user.
 
 Implementation references: `cerf/host/host_icon_cache.cpp`, `cerf/host/host_widget.cpp`, `cerf/host/host_status_bar.cpp`, `tools/make_icons.py`, and the climate/GPS/ambient snapshots and ILP outcomes described above. Art-source references are also retained in the SVG comments; the state-selector comments link to this presentation policy.
+
+## Automatic climate initialization
+
+The September 13, 2026 run (`tmp/ilp_gps_final.log`) decoded eight recognized requests that failed with `Unavailable`: fan up/down, front/rear defrost, steering heat, and three power toggles. Requiring a manual preset before ordinary touchscreen use left those controls ineffective on a fresh controller.
+
+The controller now calls its existing `SetComfortPreset()` from `OnReady()`. CERF's `CerfEmulator::Get` / `TryGet` call `Service::EnsureReady` before returning a service; that lifecycle runs `OnReady` once. Thus the initial scenario is ready before the first climate projection or command, without widget ownership, a new initialization flag, or command-time retries.
+
+The automatic scenario establishes all four front/rear temperature setpoints at 21 °C, climate power on, and front blower level 1. Other existing preset control fields are zero/off, including rear power and rear fan. Driver-temperature and blower overrides remain unavailable. Known rear setpoints do not imply that rear heating is powered on. These values are an explicit CERF simulation policy, not a claim about a physical vehicle's startup state.
+
+The manual preset uses the same values and is labeled **Reset climate: all zones 21 °C, power on**. Restore still loads every saved value and availability bit after service readiness. A cleared or partially unavailable snapshot therefore stays cleared or partially unavailable. An explicit host clear is also preserved; reads, projections and later commands do not silently initialize it again. The snapshot layout remains unchanged.
+
+Sources: the observed run above; `cerf/core/service.h` (`EnsureReady`); `cerf/core/cerf_emulator.h` (`Get`, `TryGet`); `ford_sync2_ilp_channel.cpp` (`RestoreState`); the existing comfort preset and its `EA5T-14D544-BA.sec`, `FEClimate.dll sub_40EBABCC` Celsius-encoding citation. The default selections are CERF policy.
+
+The focused production-method check verifies startup setpoints and their ILP projection, the previously unavailable button operations, rear temperature adjustment, and restoration of explicitly unavailable state over initialized state. Runtime touchscreen acceptance remains with the user.
+
+Implementation commit: `2b80c476`. Normal build: **12 succeeded, 0 failed**. The focused check passes **1,294 descriptor round trips and 4,102 codec cases**, plus the startup/restore assertions above. Its new test extension remains local and is excluded from the production commit.
