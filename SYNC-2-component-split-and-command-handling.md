@@ -1,6 +1,6 @@
 # SYNC 2 component split and incoming command plan
 
-Status: implementation in progress; receive-boundary prerequisite committed as `19194063`. Component split and command execution remain unfinished.
+Status: component split and supported CGEA 1.2 command execution implemented. Normal build and focused production-method checks pass; touchscreen acceptance remains for user testing.
 Date: 2026-09-13.
 Source baseline: `aa349aa4f86c272a08aa83a760d374d7910d3ded`.
 
@@ -213,3 +213,66 @@ SWF inspection used the official [JPEXS 26.2.1 release](https://github.com/jindr
 ### Remaining work
 
 Implement the ILP channel boundary, complete width lookup and all-or-nothing parse validation, explicit outcomes and accounting, duplicate suppression, climate state and supported operations, immediate status feedback, separate GPS/ambient owners and widgets, and widget-independent serialization with a deliberate state version bump. Complete the acceptance matrix above. A prepared but unwired channel extraction was removed from the production working tree at this checkpoint; no empty component service was committed.
+
+## Component implementation — 2026-09-13
+
+Implementation commit: `3e304d8e` on `sync2-ilp-signals`.
+
+The split now has independent climate, GPS and ambient-temperature state owners, plus separate **Climate**, **GPS**, **Outside temperature**, and read-only **ILP diagnostics** widgets. The previous Vehicle signals widget is removed. These are software responsibility boundaries, not an assertion about the number of physical ECUs in a Ford vehicle.
+
+The climate owner commits a complete candidate state only after every request in a Set batch succeeds. A malformed suffix, unsupported command, invalid value, or unavailable relative-operation prerequisite rejects the entire batch without changing the prefix. This atomic rejection is CERF policy: guest completion exposes one result per transaction, and no hardware partial-commit rule has been established. Completion failure byte `1` remains explicitly emulator-defined. A transport ACK acknowledges receipt; successful ILP completion follows validation and execution; subscribed state follows completion on the same command path.
+
+The ILP channel owns requests, TX sequence, watchdog publication scheduling and outcome counters. The signal service retains encoded reads, subscriptions, TIDs and pending work. Only the projection writes encoded status values. Widgets read coherent component snapshots and submit changes while the existing JIT runner is paused and the emulation freeze guard is held. No new timer, worker or event bus is introduced. Revision-based widget refresh detects value changes even when the number of available fields stays constant.
+
+### Implemented CGEA 1.2 commands
+
+All IDs below are hexadecimal. They use the full descriptor-width lookup; the listed climate command fields are one byte. Zero is a release for the button families and does not repeat an operation. Absolute rear fan zero is a real setting, not a release.
+
+| Request SID | Operation | Resulting state |
+| --- | --- | --- |
+| `020001DD` | Absolute driver temperature `01..B4`; `FE` release | Driver status `020001BE`; clears driver override `020001DB`. Passenger `020001BD` follows when Dual is known off. |
+| `020001E5`, values 7/8 | Driver warmer/cooler | Same setpoint/override/dual behavior; LO/HI saturation in the current encoded unit domain. |
+| `020001E5`, values 9/10 | Passenger warmer/cooler | Passenger status `020001BD`; requires an available setpoint. |
+| `020001E5`, values 11/12 | Front fan increase/decrease | `020001C8`, bounded 0–7; clears `020001DA` override. |
+| `020001E5`, values 1–4 | Panel, panel/floor, floor, floor/windshield | Selects the corresponding `02000200`, `020001FF`, `020001FE`, `020001FD` indicator and clears the other three; clears Auto and Auto-airflow indicators. |
+| `020001E5`, values 5/6/13–18 | A/C, Dual, Auto, Max A/C, recirculation, front defrost, rear defrost, power | Toggles their modeled indicators. Auto also updates Auto-fan and Auto-airflow. Disabling Dual copies the available driver setting to passenger. |
+| `020001DE`, values 1–4 | Driver heat/cool, passenger heat/cool | Seat statuses `020001E9` / `020001E8`: high, medium, low, off; switching heat/cool starts at high. Unavailable/disabled status rejects the request. |
+| `020001DC`, value 1 | Steering heat button | Toggles `020001EA` when status is known and enabled. |
+| `020001E0`, values 1/2 | Rear temperature increase/decrease | Adjusts available rear-left setpoint `020001BC`. |
+| `020001E2`, values 1/2 | Rear fan increase/decrease | Adjusts `020001F1`, bounded 0–7. |
+| `020001E3`, values 1/2/3 | Rear power, rear controls, rear Auto | Toggles `020001F0`, `02000201`, `020001F3`. |
+| `020001E4`, values 0–7 | Absolute rear fan bars | Sets `020001F1`. |
+
+Temperature encodings and limits come from FEClimate.dll `40EBABCC`, `40EBA8F4`, `40EBA914`; front relative directions also appear in `40EBAF48`. The native front-button wrapper is `40EB6D9C`. Request SID dispatch comes from VNISending.dll `433AACDC`, `433AADB0`, `433A57A4`, and `433A58FC..433A5A50`. Status/property binding comes from VNIClimateSvc.dll `C15366B0` and FEClimate.dll `40EB7C28` / `40EB9930`.
+
+The extracted Climate.swf `Plugins.ClimatePluginConst`, `ClimateControl_CGEA_1_2.SendEvents`, and `ClimateBaseView` establish touchscreen button values, releases and status levels. The [2010 Lincoln MKS manual, printed p.141](https://www.fordservicecontent.com/Ford_Content/catalog/owner_guides/10mksog1e.pdf) supplies the three-level heated/cooled-seat cycle. The [2013 Flex manual, printed pp.156–157 and 519–520](https://www.fordservicecontent.com/Ford_Content/catalog/owner_guides/13flxom1e.pdf) describes shared driver/passenger temperature and the touchscreen airflow selections. These owner manuals do not establish every physical VMCU interlock or response timing.
+
+### Availability, host controls and explicit limitations
+
+No new climate values are reported automatically at startup. The host can choose **Initialize climate: 21 °C, power on** to establish an explicit test state before relative commands. Absolute driver temperature also works from unavailable state. The preset initializes other climate indicators to off and front fan to 1; it is a host-selected scenario, not a discovered vehicle power-on default.
+
+All previously exposed climate status values remain editable through the owning component. Menus provide meaningful temperature, button, seat and fan choices; **Raw status override** retains the descriptor's full raw domain. Rear-right temperature remains labelled raw because its display conversion was not established by the same formatter path. Raw settings change the component itself rather than creating a parallel ILP authority; later accepted commands can replace those values. Setting the Auto field also sets its two companion Auto indicators. Driver and fan overrides remain explicit fields; accepted guest driver/fan changes clear them.
+
+MyTemp is exposed as an indicator, not a fabricated stored-temperature implementation. Incoming MyTemp recall/hold, front-button variants 20–22, manual rear-temperature request `020001E1`, CGEA 1.3 command IDs, and other vehicle domains are unsupported and fail explicitly. The native voice dispatch and extracted skin have unresolved Auto/Dual mapping differences; this implementation follows the CGEA 1.2 touchscreen constants and does not claim full voice-command validation. The skin-to-running-NAND identity remains unverified as recorded in the earlier checkpoint.
+
+Mode commands currently update modeled control indicators; automatic fan regulation, engine-dependent seat interlocks, coupled Max A/C/defrost actuator changes and thermal dynamics are not modeled. Unknown or disabled prerequisites are not silently converted to a guessed previous setting.
+
+GPS preserves the previous Dearborn fix, its fixed date/time, south heading and tracking fields, published in the same composite groups with watchdog refresh. Ambient temperature preserves the existing presets and distinguishes not reported, reported invalid, and a valid zero. Stopping one source does not reset another. Stopping reporting does not synthesize an undocumented withdrawal packet: guest caches follow their existing expiry behavior.
+
+### Parsing, diagnostics and persistence
+
+Descriptor lookup now covers all 1,294 descriptors from SyncGen2.bcf sections 1/3/5 (43/122/1,129 entries; arrays at file offsets `A4`, `21C`, `630`). Widths derive from descriptor bits 26–31 plus one; descriptor knowledge does not imply command support. The source BCF SHA-256 is `74f5105b36f4791ee23e1306429e3c3ad5e56df5159f0ec58925ecd0364acb8c`.
+
+Set decoding validates the complete header, 63-byte limit, count, every identifier and 1–8-byte value, and exact end-of-payload before dispatch. Values retain all 64 bits. Known-width unsupported records remain decoded, including later records; unknown widths reject the transaction at the exact offset. `ipc_ilprot.dll C08DD274` defines the builder; `C08DC334` / `C08DD9A0` establish completion handling. Counters distinguish accepted, unsupported, invalid and unavailable Set transactions; the malformed counter also covers malformed non-Set ILP packets. Mapped-write diagnostic text is capped, but execution and counters continue; unmapped IDs remain logged with their real values.
+
+Reliable receive state now tracks the next expected seven-bit sequence per channel. Duplicate or out-of-order frames receive the current expected-sequence ACK without executing their payload. Sequence wrap follows `ipc.dll C093D258` / `C093B890`. An oversized frame is discarded through its next delimiter, not restarted at an arbitrary suffix.
+
+The VMCU endpoint now serializes ILP and all three components once, independently of widget registration or display names. Subscriptions, pending values, TX/RX sequences, watchdog count, and partial/discarded-frame state are included. Widgets serialize only units preferences. State image format is deliberately bumped from 18 to **19**, using the existing incompatible-version rejection. There is no legacy importer; old snapshots must be replaced. Projection is rebuilt from restored components on the next event, which may conservatively republish restored values.
+
+### Validation and handoff
+
+Run `./build.ps1` for the normal build. Run `./tools/sync2_component_check.ps1` for the focused check; it extracts the actual production declarations and method bodies into an ignored temporary compilation unit, with memory-backed state and fake UART/runner adapters. It adds no production test hooks or runtime dependencies.
+
+The normal build passes: **12 succeeded, 0 failed**. The focused check passes **1,294 descriptor round trips and 4,102 codec cases**, plus maximum-size Set payloads, truncated/trailing/unknown-width input, atomic mixed-batch rejection, temperature endpoints, seat cycles, TID-preserving completions, multiple subscribers, reads after writes, immediate feedback without watchdog, execution beyond the log cap, duplicate/out-of-order/wrapped sequences, GPS composite publication, saved component/subscription/pending/partial-frame state, and independent component resets.
+
+These checks do not replace guest acceptance. The user is handling touchscreen testing. Still pending: visible temperature round trip, every control on the actual skin, voice mappings, measured guest feedback latency, full emulator snapshot/resume, and navigation/ambient runtime regression. No additional emulator boot, NAND copy, or disk-image modification was performed for this split handoff.
