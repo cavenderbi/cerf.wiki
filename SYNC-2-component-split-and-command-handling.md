@@ -1,0 +1,172 @@
+# SYNC 2 component split and incoming command plan
+
+Status: proposed implementation plan; no emulator changes made by this document.
+Date: 2026-09-13.
+Source baseline: `aa349aa4f86c272a08aa83a760d374d7910d3ded`.
+
+## Outcome
+
+Replace the combined vehicle-signal control panel with independently owned component models and component widgets. Close the command loop: a supported request from SYNC must reach its component, change the appropriate state, and report the resulting state back through ILP. The host widget and the guest must observe the same state.
+
+The first behavioral acceptance case is changing the front climate temperature from the SYNC touchscreen and seeing the accepted setting reflected in both SYNC and the climate widget. Moving controls into separate menus alone does not complete this work.
+
+## Current implementation and concrete defects
+
+These findings describe the source baseline above, not every branch or earlier research snapshot.
+
+| Area | Current behavior | Required change |
+| --- | --- | --- |
+| Incoming type-2 writes | `HandleIlpInbound` sends a zero-status completion before parsing the record list. | Separate transport acknowledgment from ILP request acceptance; validate and dispatch before indicating accepted application work. Verify the exact guest completion contract first. |
+| Command execution | `NoteHeadWrite` only logs, capped at 512 entries. | Dispatch supported commands to the owning component. Logging limits must never limit execution or failure accounting. |
+| Record parsing | Width lookup covers 17 climate command IDs. Unknown widths and truncated values break the loop; the unknown/truncated case logs a fabricated value of zero. Values accumulate into `uint32_t`. | Separate descriptor knowledge from behavioral support, preserve real values, validate complete framing, and use the protocol's verified scalar width limits. |
+| Feedback | Pending reported values are drained from the watchdog-channel path. | Publish command-driven changes on an appropriate emulation event, without waiting for an unrelated watchdog pet. Preserve established periodic GPS behavior. |
+| UI ownership | One widget contains raw signal writes, climate formatting, the GPS preset, outside temperature, and global reporting reset. | Move semantic state and behavior into components; widgets call component methods. |
+| Persistence | The vehicle widget saves ILP values, pending flags and subscriptions. Widget restore finds owners by display name. | Save component and ILP state independently of widget existence, names, and ordering. |
+
+A decoded command is not proof that an actuator was modeled. A successful ILP completion is also distinct from a subsequent status indication. Command IDs must not be echoed into the reported-value table as though they were status IDs.
+
+## Component boundaries
+
+Keep one VMCU UART/IPC transport. Split components by independently meaningful state and behavior, not by every signal or every button.
+
+| Owner | Responsibilities |
+| --- | --- |
+| Climate controller | Supported zone setpoints, fan, power, A/C, modes, and seat/steering heat controls currently exposed by the widget; decode supported requests into controller operations and publish verified status signals. Initial grouping is a software boundary, not a claim that all functions occupy one physical ECU. |
+| GPS source | A coherent fix, validity, date/time, heading, speed and tracking fields; preset application and availability; coordinated field encoding/publication. Preserve the existing Dearborn preset behavior during extraction. |
+| Ambient temperature source | Outside temperature and unavailable/invalid readings. Its widget controls the source; ILP handles the encoding. |
+| ILP service | Descriptor widths, wire decoding/encoding, request dispatch, subscriptions, TIDs, pending notifications and delivery bookkeeping. It owns protocol state, not physical climate or GPS state. |
+| VMCU peer | Existing UART/IPC framing, reliable-channel behavior and channel dispatch. No climate decisions. |
+| Component widgets | Read component snapshots and submit meaningful controls. Save only presentation preferences. |
+| Signal diagnostics | Raw ID/value inspection and explicit unsupported-command diagnostics. Any retained raw override must be visibly identified and have defined precedence; it must not silently compete with a modeled component. |
+
+Other domains, such as radio/ACM, vehicle power, and physical controls, receive owners when their behavior is implemented. Inventory their incoming commands now and account for unsupported requests explicitly. Do not add empty component classes merely to partition the signal list.
+
+Use existing `Service`, `HostWidget`, UART endpoint, and state mechanisms. Start with direct typed component calls and a small explicit command dispatch table; no new generic device framework or event bus is required.
+
+```mermaid
+flowchart LR
+    Guest[SYNC guest] <--> Wire[VMCU UART and IPC]
+    Wire <--> ILP[ILP commands and subscriptions]
+    ILP <--> Climate[Climate controller]
+    ILP <--> GPS[GPS source]
+    ILP <--> Ambient[Ambient temperature source]
+    Climate <--> CW[Climate widget]
+    GPS <--> GW[GPS widget]
+    Ambient <--> AW[Ambient temperature widget]
+    ILP --> Diag[Signal diagnostics]
+```
+
+## Incoming command contract
+
+### 1. Establish the command map
+
+For the exact target ROM, trace each exposed control from its guest caller through `VNISending.dll`, `SetSignalsAssoc`, the receiving status consumer, and the displayed property.
+
+Record a wiki matrix with: command ID; width; valid values; absolute setting versus increment/decrement versus press/release; component; resulting status IDs and encodings; mode/zone prerequisites; evidence address and binary hash; observed request and response.
+
+The existing 17-entry climate write table proves membership and widths, not a complete command-to-status relationship. Older research contains additional exported setters and historical counts; revalidate them against the target bundle. The names of `*_Send` and `*_Rq` exports are leads, not sufficient evidence of latching, toggling, or physical behavior.
+
+Start with front temperature, then cover every control currently exposed in the climate menu. Check dual-zone behavior, LO/HI and invalid encodings, overrides, rear controls, and temperature units. A requested setpoint is not an instantaneous measurement of cabin air temperature.
+
+### 2. Decode without silently losing records
+
+- Validate header, count, record lengths, descriptor widths, and the effective ILP payload boundary before component mutation. Confirm whether the current deframer passes a trailer into the handler; do not use trailer bytes as missing value bytes.
+- Decode verified scalar values into `uint64_t`; bound all widths and shifts. Do not expand the current whitelist while retaining its 32-bit accumulator.
+- A known-width but unsupported command remains decodable: retain its ID/value and continue decoding later records.
+- An unknown-width command cannot safely be skipped in this format. Report the ID, TID, offset and remaining bytes, and follow a verified transaction failure path. Never guess the next boundary or substitute zero.
+- Parse the entire list before applying effects so a malformed suffix does not accidentally apply its prefix. Determine mixed supported/unsupported batch acceptance from the protocol evidence; document any remaining emulator policy separately from hardware behavior.
+- Account for accepted, unsupported, invalid and truncated requests separately. A diagnostic cap may suppress duplicate text, but not execution or accounting.
+
+### 3. Execute and acknowledge deliberately
+
+Keep the transport ACK separate from the ILP completion and from component feedback. Verify the Set caller's status handling, rejection statuses, deadlines, and retry behavior before choosing a failure response. Do not invent a numeric rejection code or silently report success for discarded work.
+
+Dispatch valid commands to typed operations on the appropriate component. Preserve meaningful order for repeated operations within a batch. Verify duplicate/retransmitted frame handling before enabling non-idempotent operations such as temperature increments or button toggles; a retry must not apply one physical action twice.
+
+If the wire rejection behavior cannot yet be established, the implementation milestone remains incomplete: retain an explicit development failure for unsupported behavior according to CERF's existing policy, rather than disguising the gap as success. Host widget actions themselves must remain fully implemented and must not route to fatal placeholders.
+
+### 4. Publish the accepted state
+
+Update the component, encode its resulting status, and serve both GetSignalsAssoc reads and subscribed indications from that same committed state. An accepted command does not imply its request ID/value can be reused as the status response.
+
+Send event-driven feedback through the existing emulation/transport scheduling mechanisms. Measure request-to-feedback latency and verify it is independent of watchdog timing; do not add wall-clock sleeps or arbitrary physical settling delays. Retain TID/subscriber matching and GPS grouping/refresh behavior. Clear pending work only once delivery has been accepted by the publication path, so concurrent updates or payload splitting do not discard changes.
+
+A no-op request may still require completion or status feedback; establish that behavior from the guest contract. Component absence, unavailable readings, invalid values, and a valid zero are separate states.
+
+```mermaid
+sequenceDiagram
+    participant S as SYNC
+    participant V as VMCU transport
+    participant I as ILP service
+    participant C as Climate controller
+    participant W as Climate widget
+    S->>V: SetSignalsAssoc with temperature request
+    V-->>S: Transport ACK
+    V->>I: Verified payload
+    I->>I: Decode and validate complete request
+    I->>C: Apply verified temperature operation
+    C-->>I: Accepted controller state
+    I-->>V: ILP completion and status work
+    V-->>S: Completion and subscribed status
+    W->>C: Read current state
+    C-->>W: Same accepted setpoint
+```
+
+The sequence is the proposed successful flow. Exact completion/status ordering and failure replies must match the verified protocol contract.
+
+## State, concurrency, and migration
+
+- Each component owns one semantic state. ILP owns protocol metadata and an encoded projection where needed; that projection must not become an independently editable second authority.
+- Use the existing synchronization and emulation scheduling conventions for UI and guest mutations. Individual atomic fields alone do not make a multi-field GPS fix or climate update coherent. Snapshot/restore must see one consistent state.
+- Move serialization through the existing board/UART endpoint ownership path used by the VMCU, with component serializers invoked once. Widgets retain only presentation settings. Inspect reset and restore order before connecting the new serializers.
+- The current widget blob is named `Vehicle signals`; simply renaming/removing it would skip its hardware state on restore. Prefer a deliberate state-format version change with the existing incompatible-state rejection unless a small, tested legacy importer is practical. Make that choice explicit before the ownership migration ships; never silently resume with default vehicle state.
+- Preserve current availability and reported values during extraction. Do not create new physical defaults from unreported values.
+- Apply changes on the existing branch with focused normal commits. No additional worktrees or branches are required for this plan.
+
+## Implementation sequence and exit criteria
+
+| Step | Work | Exit criterion |
+| --- | --- | --- |
+| 1. Evidence and failing checks | Build the command matrix and capture/replay the temperature request; audit framing, completion and retry rules. | A repeatable check demonstrates the current log-only behavior and names the verified command/status pair. |
+| 2. Ownership and parsing foundation | Introduce the climate owner; separate descriptor lookup from handlers; preflight request decoding; establish synchronization and state-format policy. | Valid records retain exact values, malformed requests cannot mutate components, unsupported records are accounted for, and state ownership has no dependency on a widget. |
+| 3. Close the climate loop | Implement temperature first, then the remaining exposed climate operations; add event-driven feedback and command outcomes. Route existing climate controls through the same owner. | Temperature request, controller state, ILP response, guest property and host display agree. Every existing climate control has an evidenced, tested behavior. |
+| 4. Finish the split | Extract GPS and ambient temperature; register separate component widgets; reduce the old vehicle panel to explicit diagnostics or remove it once controls are migrated. | Separate controls operate on separate owners; GPS composites remain coherent; global raw resets cannot unexpectedly disable unrelated components. |
+| 5. End-to-end verification | Complete parser, model, persistence, concurrency and Computer Use checks. | Acceptance matrix below passes; temporary tracing/tap helpers are removed; the normal build passes. |
+
+The dropped-command fix is delivered in steps 2–3, before the cosmetic split is considered finished. The full split is complete only after steps 4–5.
+
+## Acceptance matrix
+
+| Test | Required evidence |
+| --- | --- |
+| Temperature round trip | Tap temperature up/down in SYNC. Capture the actual command, accepted setpoint, resulting status IDs, downstream guest property and visible new temperature. Repeat from the host widget and observe SYNC. |
+| Climate behavior | Exercise each exposed control, zone/mode interaction, valid range endpoint, LO/HI, and relevant invalid/unavailable case. Commands beyond the log cap still execute. |
+| Parser and batches | Replay actual packets plus truncation, count mismatch, unknown-width IDs, known-width unsupported IDs before/after valid records, 1–8-byte scalars and maximum verified payload boundaries. No fabricated zeros or silently lost suffixes. |
+| Retries and delivery | Duplicate/retried commands do not double-apply relative actions. Test subscriber TIDs, multiple subscribers, repeated values, reads after writes, payload splitting and updates arriving during publication. |
+| Latency | Request feedback occurs without waiting for the next watchdog message; record the measured delay. Preserve GPS refresh timing. |
+| UI independence | Guest commands still work with component widgets unregistered. Widget values refresh when state changes even if the number of reported signals stays constant. |
+| Persistence | Restore component state, subscriptions and pending work consistently. Verify explicit rejection or tested migration of old widget-owned snapshots. Cover reset and partial-frame behavior affected by the change. |
+| Regression | Navigation fix validity, date/time, compass, ambient temperature, link setup and existing non-climate channels retain their previous behavior. |
+
+Use small replay checks around the real production parser/model/encoder, not duplicated implementations. End-to-end validation must prove the guest consumes the returned status; a sent-packet log alone is insufficient. Keep test executables and runtime artifacts out of production commits; all narrative findings and evidence ledgers belong in this wiki.
+
+For runtime test preparation, use symbolic links to existing large `.img` files only when the entire access path is read-only. Never boot a writable image through a symlink to the original. If the test needs writable NAND or another image, ask the user before making a separate writable copy. No images are copied or modified for this planning task.
+
+## Evidence and unresolved decisions
+
+Current source anchors:
+
+- [Incoming ILP decoding and completion](https://github.com/cavenderbi/cerf/blob/aa349aa4f86c272a08aa83a760d374d7910d3ded/cerf/boards/ford_sync2/ford_sync2_vmcu_peer.cpp#L268)
+- [Signal storage, head-write logging and publication](https://github.com/cavenderbi/cerf/blob/aa349aa4f86c272a08aa83a760d374d7910d3ded/cerf/boards/ford_sync2/ford_sync2_ilp_signals.cpp#L87)
+- [Descriptor and climate command tables](https://github.com/cavenderbi/cerf/blob/aa349aa4f86c272a08aa83a760d374d7910d3ded/cerf/boards/ford_sync2/ford_sync2_ilp_signal_tables.h#L263)
+- [Combined widget and persistence](https://github.com/cavenderbi/cerf/blob/aa349aa4f86c272a08aa83a760d374d7910d3ded/cerf/boards/ford_sync2/ford_sync2_vehicle_widget.cpp#L355)
+- [Widget serialization by display name](https://github.com/cavenderbi/cerf/blob/aa349aa4f86c272a08aa83a760d374d7910d3ded/cerf/host/host_widget_registry.cpp#L98)
+
+Prior research to revalidate against the target ROM:
+
+- [ILP request, completion and width evidence](Research-ilp-research-20260907-protocol)
+- [Climate status consumers and historical command inventory](Research-sync2-signal-semantics)
+- [Non-GPS semantics and evidence limits](Research-ilp-research-20260907-non-gps-semantics-report)
+- [GPS signal behavior](sync2-gps-signals)
+
+Implementation gates remain: exact command-to-status semantics, failure status and mixed-batch behavior, retransmission semantics for relative commands, the state-format migration choice, and any claimed physical ECU boundaries. These are bounded tasks in steps 1–2, not permission to guess behavior.

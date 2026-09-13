@@ -1,5 +1,11 @@
 # SYNC 2 research
 
+## Implementation plans
+
+- [Component split and incoming command handling](SYNC-2-component-split-and-command-handling) — proposed 2026-09-13; component ownership, climate request/response behavior, migration, and acceptance tests.
+
+## Historical research
+
 Documentation copied from the local checkout on 2026-09-10. Research entries retain their original claims, dates and limitations; they are not a current feature or test-status report.
 
 - [Authorized official navigation installer experiment](Research-nav-install-experiment-20260904-README) — `tmp/nav_install_experiment_20260904/README.md`
