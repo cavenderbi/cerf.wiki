@@ -1,6 +1,6 @@
 # SYNC 2 component split and incoming command plan
 
-Status: proposed implementation plan; no emulator changes made by this document.
+Status: implementation in progress; receive-boundary prerequisite committed as `19194063`. Component split and command execution remain unfinished.
 Date: 2026-09-13.
 Source baseline: `aa349aa4f86c272a08aa83a760d374d7910d3ded`.
 
@@ -83,7 +83,7 @@ Keep the transport ACK separate from the ILP completion and from component feedb
 
 Dispatch valid commands to typed operations on the appropriate component. Preserve meaningful order for repeated operations within a batch. Verify duplicate/retransmitted frame handling before enabling non-idempotent operations such as temperature increments or button toggles; a retry must not apply one physical action twice.
 
-If the wire rejection behavior cannot yet be established, the implementation milestone remains incomplete: retain an explicit development failure for unsupported behavior according to CERF's existing policy, rather than disguising the gap as success. Host widget actions themselves must remain fully implemented and must not route to fatal placeholders.
+Updated decision, 2026-09-13: the guest treats every nonzero Set completion as failure, but a named VMCU rejection code has not been established. The user approved returning byte `1` as a documented CERF-defined generic failure, instead of halting on unsupported requests. This is emulator policy, not a claimed physical VMCU status definition. Code comments and commit messages must identify that distinction. Host widget actions must remain fully implemented.
 
 ### 4. Publish the accepted state
 
@@ -170,3 +170,46 @@ Prior research to revalidate against the target ROM:
 - [GPS signal behavior](sync2-gps-signals)
 
 Implementation gates remain: exact command-to-status semantics, failure status and mixed-batch behavior, retransmission semantics for relative commands, the state-format migration choice, and any claimed physical ECU boundaries. These are bounded tasks in steps 1–2, not permission to guess behavior.
+
+## Implementation checkpoint — 2026-09-13
+
+Code commit [19194063](https://github.com/cavenderbi/cerf/commit/19194063) fixes receive truncation, incomplete RLE literal acceptance, and checksum/trailer handling. It deliberately preserves the existing watchdog publication and channel dispatch. It does **not** implement command execution or the component split.
+
+The production-method replay reproduced these failures before the change:
+
+| Check | Before | After |
+| --- | --- | --- |
+| 63-byte Set payload | 62 application bytes | 63 exact bytes |
+| 10-byte registration payload | 13 bytes, including trailer | 10 exact bytes |
+| Truncated literal | Acknowledged, then unexpected-channel fatal | No ACK or dispatch |
+| Corrupt checksum | Acknowledged and dispatched | No ACK or dispatch |
+| Deterministic corpus | 24,610 failures across 24,612 cases | Zero failures |
+
+The full build passed with 12 targets successful. A disposable NAND boot reached `Climate CGEA12: climateStateInitialization` at host log time 41.064390 seconds, then completed a normal shutdown at approximately 141.7 seconds. This verifies boot continuity, not a temperature round trip. Computer Use was stopped with the physical Escape key before touchscreen acceptance checks were completed. The single approved temporary writable NAND copy was deleted after the process exited; the source NAND was not mounted for writing. SD and USB images were unmounted, and the ROM used a symbolic link.
+
+### Additional verified command evidence
+
+- `VNISending.dll` `433AACDC` sends driver setpoint SID `020001DD`, followed by `FE` as release. `433AADB0` sends front button SID `020001E5`; its pulse form follows the requested value with zero. `433AAEB8` and `433AAFE8` similarly release CGEA1.3 button requests to zero. Do not interpret releases as another adjustment.
+- `FEClimate.dll` `40EBAF48` checks the lower temperature boundary before sending driver/passenger down codes `8`/`10`, and the upper boundary before sending up codes `7`/`9`. `40EBA8F4` returns upper endpoints `3C` or `AB`; `40EBA914` returns lower endpoints `1E` or `77`, selected from the current value's Celsius/Fahrenheit domain.
+- The extracted Ford `Climate.swf`, `Plugins.ClimatePluginConst` and `Climate.Control.ClimateControl_CGEA_1_2`, explicitly map Dual to `6`, Auto to `13`, A/C to `5`, Max A/C to `14`, recirculation to `15`, front/rear defrost to `16`/`17`, power to `18`, and MyTemp to `19`. Its front fan up/down codes are `11`/`12`. Rear temperature/fan requests use `1`/`2`; rear power/control/auto use `1`/`2`/`3` on the rear button signal. Seat heat/cool requests use driver `1`/`2` and passenger `3`/`4` on the seat command signal.
+- There is a discrepancy to preserve in the evidence: the inspected native voice branch sends `6` for Auto, whereas the touchscreen labels `6` Dual. Do not assume that voice dispatch and touchscreen constants are interchangeable. Actual touchscreen request capture remains required.
+- `ClimateBaseView` interprets seat statuses `0` as off, `1..3` as heat levels, `4..6` as cool levels, and `7` as disabled. A/C, recirculation and steering heat use `0` off, `1` on, `2` disabled. Front fan display levels are `1..7`; values `8..31` are invalid display levels. These observations establish status meaning, not an unevidenced physical controller's cycling or default state.
+- `ipc.dll` `C093D258`, especially `C093D630..C093D6C0`, compares reliable RX sequence with expected sequence and its modulo-128 predecessor. A duplicate is acknowledged without normal data delivery; only the expected sequence reaches delivery. `C093B890` increments the expected sequence only when requested. These are the sources for future retry suppression.
+- `ipc_ilprot.dll` `C08DC334` copies the completion status to the waiting slot; `C08DD9A0` fails the Set call when that byte is nonzero. No named physical rejection byte has been established. The approved generic byte `1` is CERF policy only.
+
+Analyzed binary SHA-256 hashes:
+
+| Binary | SHA-256 |
+| --- | --- |
+| IPCMP.dll | `9f2875681d50c637fb10eced818acb18c34b59b6bd9af6aad6c8c81bcd9cc8af` |
+| ipc.dll, base C0930000 | `80455c2532f2b8ea95fdc7f37d97cf54f1c289548380a628e39c401abf1aa537` |
+| VNISending.dll | `24e5a06ba126509a93aca8fa6518e2e158243c19a7594950f5b00c0623f792b3` |
+| FEClimate.dll | `96b2d536ecea951010353020febb2cb83b823f49cc481efdf40fa9526e836c3d` |
+| VNIClimateSvc.dll | `54d11c7e31d4a16e09849db8a52d1711d2bb0fa5cfbfb20e9a6d7b059cc7b82d` |
+| Ford Climate.swf, extracted restore payload | `062e83c69ecf9b0d98cc28ad795b7d242bcebe7c1ec72fcb9f99b5ef1c0eabe0` |
+
+SWF inspection used the official [JPEXS 26.2.1 release](https://github.com/jindrapetrik/jpexs-decompiler/releases/tag/version26.2.1), exporting ActionScript for research only. No decompiler or guest source is incorporated into CERF. The extracted skin's correspondence to the running NAND still needs exact-file verification before treating all its semantics as runtime-proven.
+
+### Remaining work
+
+Implement the ILP channel boundary, complete width lookup and all-or-nothing parse validation, explicit outcomes and accounting, duplicate suppression, climate state and supported operations, immediate status feedback, separate GPS/ambient owners and widgets, and widget-independent serialization with a deliberate state version bump. Complete the acceptance matrix above. A prepared but unwired channel extraction was removed from the production working tree at this checkpoint; no empty component service was committed.
