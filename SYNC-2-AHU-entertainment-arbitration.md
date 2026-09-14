@@ -214,3 +214,21 @@ The raw files are local reproducibility artifacts, not published wiki attachment
 ```
 
 Only complete functions corroborated by disassembly, formatters, or tables are used above. Mid-function attempts at 0x428A32F4, 0x428A3B24, 0x4289E03C, and 0x428B77C0 contain uninitialized-register artifacts and are excluded. Their recovered valid entries include 0x428A31D8, 0x428A3A54, and 0x4289DFD8. The PoweringUp completion adapter is 0x428B1C60, not the earlier guessed 0x428B1BAC. Ghidra's local `unaff_*` names and inferred prototypes alone are not proof of calling-convention details.
+
+## Independent entertainment implementation (2026-09-14)
+
+Implementation commit `c132173a` on local branch `codex/sync2-entertainment` starts at `sync2-ilp-groundwork` commit `d0f5b591`. It implements the bounded front AHU peer described above without merging climate, GPS, automatic ignition, or SSI/SDMA playback.
+
+`FordSync2Entertainment` registers as the `entertainment` ILP device during normal service startup. It owns exactly request signals 0x0200007E..0x02000081 and rejects missing, duplicate, out-of-range, and mixed-owner transactions before changing resource state. The shared transport completion remains distinct from AHU acceptance/denial. Supported front tuples are AM/FM and SDARS at Radio priority, front disc and in-dash changer at Disc priority, and APIM at Aux_ExtSource priority. Other valid tuples receive an AHU denial. The initial state has no resource.
+
+The peer acknowledges operations and reports actual resource state using the complete nine-field frames above. Repeated requests are idempotent; replacing a source deallocates the old tuple before granting the new one; releasing an absent tuple cannot release a different owner. Release-all reports the empty marker. Queries do not create a grant. Operation 0 changes nothing.
+
+Two small shared publishing changes support the device: `PublishPending` is available to registered devices to flush ordered events separately, and `RegisterComposite(ids, false)` disables cyclic replay for an event composite. The default remains cyclic for existing components. The entertainment adapter waits until all nine filters are retained before flushing pending replies, so acceptance and status cannot be collapsed or sent as partial composites. It does not require host widget initialization.
+
+The device snapshot stores its current source/priority and pending nine-byte replies. Pending replies are bounded at 48; a command that cannot fit fails before state mutation rather than losing previously accepted replies. Restore validates the resource tuple and pending payloads. The shared catalogue gains the nine response descriptors, verified against `SyncGen2.bcf`; the global state format changes from 20 to 21 because the subscription layout changes. Older saved states are incompatible with this branch.
+
+`tools/check_sync2_entertainment.py` compiles the production entertainment model, adapter, ILP parser, signal publisher, and snapshot dispatch with an in-memory host. It checks exact frame bytes/order, subscription deferral, startup query, repeated grants, replacement, release, query, denial, malformed/duplicate/partial requests, no watchdog replay, snapshot preservation/rejection, and queue overflow. Run it from a Visual Studio developer prompt with Python. This is a host-side behavior check, not execution of the guest binaries.
+
+Guest on/off/source-selection and audible playback are not runtime-validated by this check. The groundwork branch still emits the old 0x10 VMCU power byte; a normal-power integration run must include the separate automatic-ignition correction to 0xA4. No guest image was copied or modified for this implementation.
+
+Validation: the real-source behavior check passed, and Release/Win32 production cerf.exe compiled and linked successfully. The code branch has not been pushed. No guest runtime or audible-playback result is claimed.
