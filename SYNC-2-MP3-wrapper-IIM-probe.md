@@ -66,9 +66,40 @@ The crash log reports guest PC `0x412EA6A0`; the actual instruction reading offs
 
 The local `references/imx51/MCIMX51RM.pdf` is the i.MX51 reference manual, revision 1. Table 41-2 (PDF pages 1141–1142) documents `PREV` at offset `0x20`, `SREV` at `0x24`, and control registers through `SaharaEn5` at `0x50`; it does not define `0x54`. Section 41.2.3.9/10 (PDF page 1151) describes the two revision registers. AUDMUX and SSI audio routing/transfer are separate blocks in chapters 17 and 56.
 
-The next implementation should model a guest-visible fault for this unsupported IIM access, allow CE's existing exception handler to execute, and serve the documented revision-register reads. Returning zero for every read gives zero caught exceptions; making all three reads fault gives three. Both fail the observed one-exception contract. The scope should remain specific to grounded device behavior; this trace does not justify converting every unknown peripheral access into an abort.
+The implementation models a guest-visible fault for this IIM probe access and serves the documented revision-register reads so CE can execute its existing exception handler. Returning zero for every read gives zero caught exceptions; making all three reads fault gives three. Both fail the observed one-exception contract. The scope should remain specific to grounded device behavior; this trace does not justify converting every unknown peripheral access into an abort.
 
-CERF already has ARM external-abort machinery for other memory failures, but a correct peripheral-to-guest exception route, precise PC propagation, revision values, and resumed decoder behavior still require implementation and runtime validation. No production code or guest binary was patched during this trace.
+The trace itself did not patch production code or the guest binary. The subsequent implementation and its validation are described below.
+
+## Implemented fix (2026-09-14)
+
+Code commit `c44818bf` on `codex/sync2-iim-probe-fix` branches directly from main commit `6391141f`. Its worktree is `D:/Repositories/cerf/tmp/sync2-iim-probe-fix`. It has no dependency on ILP, entertainment, audio, or automatic-ignition branches and changes no saved-state layout.
+
+The production diff adds 48 lines and removes 10 across seven files:
+
+- `Imx51Iim::ReadCausesExternalAbort` identifies the reserved word at `0x83F98054` (including byte/halfword lanes) as a modeled external read abort. This is the behavior inferred from the wrapper's exception contract; the manual's omission of offset `0x54` alone is not a hardware measurement proving that behavior.
+- `PeripheralDispatcher::TryRead` returns failure only for an explicitly modeled peripheral read abort. Other unsupported accesses retain their existing fatal behavior. The existing direct dispatcher/DMA interfaces are unchanged.
+- `ArmRoutedAccess` sets DFAR and DFSR through the existing `ArmMmu::RaiseAbort`, clears pending MMIO, and propagates failure to routed/wide callers. Its JIT load helper returns success in EDX and data in EAX; both word/byte and halfword/signed emitters test success before committing the destination or writeback. The existing abort tail supplies the decoded instruction's address, not the stale PC in the CPU state.
+- IIM `SREV` reads as `0x10`, corresponding to i.MX51 silicon 3.0 in Linux's [`get_mx51_srev`](https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable-rc/+/b8dcdab36f5394a09b66516057cccf61a81a3877/arch/arm/mach-imx/cpu-imx5.c). `PREV` reads as a stable zero placeholder. Its actual product/vendor value is not established; the observed mode-2 path only requires a successful read. Mode 0 and the unstable-PREV fallback are not claimed to be implemented.
+
+A physical-address mapper rejection alone would have been insufficient: valid reads can cache the same IIM page as MMIO, after which accesses bypass the mapper. Checking at peripheral dispatch covers both cold walks and cached routes.
+
+### Validation
+
+The complete Release Win32 production build passed with MSVC `14.44.35207`. `tools/check_iim_probe.py` then compiled and linked `tools/tests/iim_probe.cpp` against that build's production objects. Run it from an x86 MSVC developer prompt after building:
+
+```text
+python tools/check_iim_probe.py
+```
+
+The harness wires the CPU services without booting a ROM or starting the UI. It executes the real emitted x86 load paths, the real page walker/dispatcher/IIM implementation, and the ARM CPU's data-abort entry logic. Checks passed for:
+
+- MMU disabled, cold translated access, and an IIM page already cached as MMIO.
+- Word, byte, halfword, signed-byte, and signed-halfword loads, including pre/post-index writeback; successful revision loads still commit their data and writeback.
+- Fault PC `0x412EA6B4` despite CPU R15 initially containing block PC `0x412EA6A0`; `LR_abt=0x412EA6BC`, abort mode/vector `0x10`, `DFSR=8`, and DFAR equal to the faulting virtual address.
+- Faults preserving the load destination/base register and clearing pending MMIO; routed and wide accesses propagate failure.
+- The sequence `0x54, 0x24, 0x20` returning exactly one fault, with revision/fuse-shadow reads still succeeding afterward.
+
+This is CPU/peripheral regression validation, not a rerun of WinCE's SEH machinery or the complete MP3 decoder. It does not yet prove resumed decoder state `+0x5D8=1`, audible playback, or resolution of later audio-path issues. The fix must be combined with the audio integration branch for that end-to-end test; no image was copied or modified for these checks.
 
 ## Reproduction
 
