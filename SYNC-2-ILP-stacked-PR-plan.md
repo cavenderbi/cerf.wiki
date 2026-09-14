@@ -1,6 +1,6 @@
 # SYNC 2 ILP groundwork and device PR split plan
 
-Status: proposed plan; no code branches or PRs have been created for this split.
+Status: approved, including the proposed snapshot compatibility break. The four planned local branches have been created. Each currently points to main at `5e9622c0`; device branches were created from `codex/sync2-ilp-groundwork`. No changes have been reconstructed onto them yet, and no PRs have been opened. The reference branch `sync2-ilp-signals` remains checked out and unchanged at `9567c222`.
 
 ## Reference and scope
 
