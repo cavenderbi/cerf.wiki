@@ -189,3 +189,7 @@ A read-only follow-up command is:
   -postScript DecompMany.java 'D:/Repositories/cerf/tmp/power_audio_re_20260914/mp3_probe_chain.c' `
   412E95A4 412EA818 412EA658 412EA468 412E9E84
 ```
+
+## Subsequent playback result
+
+The VLD1 decoder blocker and the following SDMA channel-status mute loop are fixed in the integration branch. See [SYNC 2 audio playback integration](SYNC-2-Audio-playback-integration) for the completed driver trace, isolated branches, regression checks, and verified PCM output.
