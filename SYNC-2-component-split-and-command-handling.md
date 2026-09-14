@@ -257,7 +257,7 @@ MyTemp is exposed as an indicator, not a fabricated stored-temperature implement
 
 Mode commands currently update modeled control indicators; automatic fan regulation, engine-dependent seat interlocks, coupled Max A/C/defrost actuator changes and thermal dynamics are not modeled. Unknown or disabled prerequisites are not silently converted to a guessed previous setting.
 
-GPS preserves the previous Dearborn fix, its fixed date/time, south heading and tracking fields, published in the same composite groups with watchdog refresh. Ambient temperature preserves the existing presets and distinguishes not reported, reported invalid, and a valid zero. Stopping one source does not reset another. Stopping reporting does not synthesize an undocumented withdrawal packet: guest caches follow their existing expiry behavior.
+GPS now initializes automatically to the former Ford Glass House headquarters, supports static coordinate editing, and follows host UTC as described under [Automatic Location and coordinate control](#automatic-location-and-coordinate-control). The existing south heading, tracking fields and composite groups remain in use with watchdog refresh. Ambient temperature preserves the existing presets and distinguishes not reported, reported invalid, and a valid zero. Stopping one source does not reset another. Stopping reporting does not synthesize an undocumented withdrawal packet: guest caches follow their existing expiry behavior.
 
 ### Parsing, diagnostics and persistence
 
@@ -315,3 +315,24 @@ Sources: the observed run above; `cerf/core/service.h` (`EnsureReady`); `cerf/co
 The focused production-method check verifies startup setpoints and their ILP projection, the previously unavailable button operations, rear temperature adjustment, and restoration of explicitly unavailable state over initialized state. Runtime touchscreen acceptance remains with the user.
 
 Implementation commit: `2b80c476`. Normal build: **12 succeeded, 0 failed**. The focused check passes **1,294 descriptor round trips and 4,102 codec cases**, plus the startup/restore assertions above. Its new test extension remains local and is excluded from the production commit.
+
+## Automatic Location and coordinate control
+
+Location now initializes at service readiness to the existing Ford Glass House position (42.3154100, -83.2104400), the former headquarters at **One American Road, Dearborn**. The starting location is an explicit CERF scenario. The icon and menu are labeled **Location**. The menu offers **Edit latitude / longitude...**, **Reset to Ford Glass House, One American Road**, and **Stop reporting GPS**.
+
+The native coordinate dialog accepts decimal degrees with a period, using negative latitude for south and negative longitude for west. Apply changes both coordinates together through the existing pause/freeze/publication path; Cancel leaves them unchanged. Applying coordinates also resumes reporting after an explicit stop. The reset checkmark is shown only for the actual headquarters coordinates, and the tooltip displays the actual coordinates and UTC time instead of a fixed Dearborn description. No map, network access, geocoding or movement simulation is introduced.
+
+Coordinates retain seven decimal places in the component. The guest protocol transmits whole degrees plus minutes in ten-thousandths; its validator supports degrees -89..89 and -179..179 with minutes below 60. Exact latitude endpoints +/-90 and longitude endpoints +/-180 therefore cannot be entered. Non-finite numbers, out-of-range values and rounded values that reach these endpoints are rejected without changing the position. The existing fixed hemisphere fields now follow the selected coordinate signs, including positions within one degree of the equator or prime meridian.
+
+GPS date/time follows the host **UTC system clock**, refreshed through the existing projection/watchdog path and the widget's existing UI polling. Host clock corrections are reflected; no new timer or worker is added. Clock refresh never creates a stopped GPS fix. Restoring a snapshot preserves its coordinates and reporting state; a reported fix immediately receives current host UTC instead of replaying its old timestamp. An explicitly stopped fix remains stopped. The existing GPS snapshot layout and state format 19 are unchanged; the renamed widget has no private snapshot payload.
+
+### Evidence and verification
+
+- Address: Ford's [The Many Homes of Ford on the American Road](https://www.fromtheroad.ford.com/us/en/articles/2025/the-many-homes-of-ford-on-the-american-road). The existing location cites [OpenStreetMap way 59150914](https://www.openstreetmap.org/way/59150914).
+- Coordinate fields, ranges, zero-degree hemisphere handling and publication: `EA5T-14D544-BA.sec`, `VNIGeneralSvc.dll sub_C1598F60`; decimal-coordinate consumer `GPS.dll sub_414C3B54`. Date/time encoding remains from `VNIGeneralSvc.dll sub_C1597CEC` and `sub_C15980E0`. Heading/tracking remains from `sub_C1598504`.
+- Native UI: [Win32 dialog-box documentation](https://learn.microsoft.com/windows/win32/dlgbox/using-dialog-boxes), CERF's existing `CompactFlashMenu` dialog behavior, `HostDarkMode::ApplyToDialog`, and `FordSync2IlpChannel::ApplyHostChange`.
+- Focused checks pass 1,294 descriptor round trips and 4,102 codec cases, plus GPS startup, system UTC, coordinate bounds, NaN/infinity rejection, custom-location restore and preservation of stopped state.
+- Ten coordinate pairs from the production projection pass through the original guest `VNIGeneralSvc.dll` and `GPS.dll` functions under Unicorn, covering all hemispheres, zero, crossings close to zero, and values near the coordinate limits. Both guest modules are hash checked by the local verification harness. Latitude/longitude decode within 0.000002 degrees of the selected values.
+- Normal build passes: **12 succeeded, 0 failed**. Test/probe changes stay local and are not committed. No emulator run or image modifications were performed; touchscreen and full navigation acceptance remain with the user. The earlier runtime longitude discrepancy has not been retested end to end.
+
+Implementation commit: `44ed63a0` on `sync2-ilp-signals`.
