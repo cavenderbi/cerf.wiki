@@ -232,3 +232,24 @@ The device snapshot stores its current source/priority and pending nine-byte rep
 Guest on/off/source-selection and audible playback are not runtime-validated by this check. The groundwork branch still emits the old 0x10 VMCU power byte; a normal-power integration run must include the separate automatic-ignition correction to 0xA4. No guest image was copied or modified for this implementation.
 
 Validation: the real-source behavior check passed, and Release/Win32 production cerf.exe compiled and linked successfully. The code branch has not been pushed. No guest runtime or audible-playback result is claimed.
+
+## Integration smoke test — 2026-09-14
+
+Branch `codex/sync2-audio-integration-test`, commit `193bdff3`, combines `sync2-entertainment`, `sync2-audio-entertainment`, and `sync2-auto-ignition`. Release/Win32 production `cerf.exe` compiled and linked with MSVC 14.44.35207. The combined snapshot format is 22.
+
+The existing `D:/Repositories/cerf/sdimg/usb_music_small.img` was empty. With user approval, it was recreated as a 64 MiB MBR/FAT32 test disk containing two unchanged MP3s from `D:/Music_MP3/Boston/Greatest Hits`: “Tell Me” and “Higher Power.” File hashes matched after FAT read-back. This was a new test image, not a copy of another disk image. The test device used the existing EA5T-14D544-BA.sec ROM directly and created its own fresh NAND. The first run flashed successfully but had a hidden host window; it was stopped and restarted with a visible window. Consequently this run does not validate orderly ignition-off/resume.
+
+Observed in `D:/Repositories/cerf/tmp/audio-integration-playback.log`:
+
+| Stage | Evidence | Result |
+| --- | --- | --- |
+| USB attachment | Host opens the 64 MiB image; AUTOUSBMSC accepts VID:PID 13fe:6400 and attaches `\\USB Disk` at t+4.105 s | Passed |
+| Source enumeration | `CMedia::get_AUXSourceList 0=USB1:CERFMUS` at t+30.344 s | Passed |
+| Indexing notification | `WM_INDEXING_DONE`, source 0, indexFlags 0x0002, followed by metadata-build start and “Indexing done” at t+52.316–52.358 s | Received; track selection still unverified |
+| Front arbitration | AM/FM/Radio request accepted and resource granted at t+25.463 s; RAC transitions to Activated | Passed for this initial tuple |
+| USB playback | Automated taps move the pointer but do not activate the guest controls; no USB/APIM playback request is observed | Not reached |
+| Host audio | No `[iMX51-Audio] claim` or `waveOut opened` entry | Not demonstrated |
+
+A separate transport symptom appears during the run: watchdog channel 4 rejects ACK sequence 1 while expecting range [0–0], and later `WdgPetWatchdog` reports send timeouts (`GLE=1460`). The cause of this symptom and of the unsuccessful automated touches has not been established by this smoke test. Neither is evidence that the PCM playback implementation itself failed. A manual USB track-selection test was requested; audible output is not claimed.
+
+Build log: `D:/Repositories/cerf/tmp/audio-integration-build.log`. Initial flash log: `D:/Repositories/cerf/tmp/audio-integration-guest.log`. Disposable device: `D:/Repositories/cerf/tmp/sync2-audio-integration-test/build/Release/Win32/devices/sync2_audio_test`. No production code was changed for this smoke test.
