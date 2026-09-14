@@ -123,3 +123,22 @@ The test device's local `cerf.json` now points its launch USB entry directly to 
 A further diagnostic registered PC hooks across `412ef248`–`412f0000` to collect GPR/vector snapshots and compare adjacent NEON arithmetic instructions with Unicorn 2.1.4 (Cortex-A8). The independent runner passed a narrowing-instruction smoke check, but `tmp/audio-instruction-run.log` reached its timeout without starting playback; no instruction snapshot capture or differential result exists yet. The exact instruction remains unresolved.
 
 Raw reproducibility files are `tmp/audio-hum-re/audio_probe.cpp`, `boundary-capture.patch`, `compare_boundary.py`, and `check_steps.py`. The probe source and SSI capture modification were removed from the code tree afterward. These are temporary diagnostics, not production changes. The music-on-boot device configuration is retained.
+
+### Maintenance-screen stall: EPIT lost wakeup (2026-09-14)
+
+The reported live run used `tmp/ilp_gps_final.log` (not `tmp/ilp/_gps/_final.log`). It remained on scheduled system maintenance through the 1,000-second timeout. Guest timestamps stopped at 39,080 ms; the last guest log was at host t+51.610931. Host telemetry continued. There was no decoder-output hook event in this run.
+
+Read-only process inspection, with brief thread suspension immediately followed by resume, established:
+
+- Guest worker T29520 was in `ArmInterruptChannel::WfiHelper`, called from generated code for guest PC `80106a58`. The IRQ channel level was zero.
+- EPIT1 worker T20764 was in `FreescaleEpitBase<0x73FAC000, iMX51>::MatchLoop` through `_Cnd_wait`, using an indefinite wait.
+- EPIT1 CR was `023c0005` (enabled, output-compare interrupt enabled, high-frequency clock selected), SR was zero, LR was `ffffffff`, CMPR was `ed5d203f`, and baseline CNT was `ed5d6e40`. Its packed baseline remained unchanged across reads separated by tens of seconds despite the armed state.
+- The busy host thread was `VirtualTimerList::ExpiryLoop` querying `VirtualClock::NowNs`; host CPU activity did not establish that the guest was making progress.
+
+`MatchLoop` holds `cv_mtx_` when it checks `Armed()` and enters its condition-variable wait. Register writes previously changed atomic state and notified without acquiring that mutex. A rearm/clear notification could finish between the worker's unarmed check and its actual wait, leaving an armed timer asleep forever and CE idle without further system ticks.
+
+Targeted branch `codex/epit-wakeup-race`, commit `b5defa41`, routes all EPIT notifications through a helper that acquires the wait mutex. This includes register writes, restore, and shutdown. The lock is released before joining the worker. The change applies to the shared i.MX31/i.MX51 EPIT model and does not alter timer registers or guest firmware. Integration cherry-pick: `404a5b7b` on `codex/sync2-audio-integration-test`.
+
+`tools/check_epit_wakeup.py`, run from an x86 MSVC developer prompt after a Release build, compiles the real EPIT template into a focused test. It holds the wait mutex while a writer attempts notification, then enters the wait. Before the fix it failed the compare-rearm case with `blocked=0 woke=0`; after the fix all five tested paths passed: compare rearm, status clear, load, control, and shutdown. The fixture uses a distinct template base to avoid linking an older instantiated body from existing build objects. Integration boot verification is pending.
+
+The decoder PC/PCM probe currently remains in the ignored `cerf/tracing/sync_2/audio_probe.cpp` while the audio investigation continues. It must be removed before the final production build. The local `tmp/audio-hum-re` sampling scripts are temporary investigation tools, not shipped code.
