@@ -82,3 +82,32 @@ cerf.exe --device=sync2_audio_test --log=Boot,Periph,Nkdbg,Caution --log-file=D:
 Run each `tools/check_*.py` regression from an x86 MSVC developer prompt after building. The checks reuse the build's exact linker dependencies and do not boot a ROM or copy a disk image.
 
 Raw Ghidra outputs: `tmp/audio-halt-refs.txt`, `tmp/audio-mute-refs.txt`, `tmp/audio-dma-path.c`, and `tmp/audio-dma-start.c`. The Java `FindStringRefs` script finds the diagnostics; `DecompMany` produces the function bodies listed above. Read-only follow-up passes use `-process wavedev2_cs42448.dll -readOnly -noanalysis` in the `wavedev` project.
+
+## Audible hum investigation (2026-09-14)
+
+Status: reproduced in PCM; no root-cause fix established yet. The user reports a square-wave-like hum only while sound plays. Earlier source correlation established recognizable music, not clean decoding.
+
+A temporary integration-only probe captured the bytes immediately before `WaveOutSink::Play`, plus submission time, descriptor address, buffer address, count, and ownership. The bounded test used `sync_2_runtime_nav`, the newly created `tmp/usb_music_small.img`, and the existing NAND without copying any disk image. Runtime log `tmp/audio-hum-run.log` identifies `02 Higher Power.mp3` at t+139.278351 and SSI1/channel 6/event 29 with eight descriptors at t+141.144727. Windows opened 48 kHz stereo 16-bit at t+141.329832. The process exited at its 180-second timeout.
+
+### Captured evidence
+
+- `tmp/audio-hum.pcm`: 30 seconds of little-endian signed 16-bit stereo PCM, 48 kHz.
+- `tmp/audio-hum.csv`: 3,000 submissions, each 1,920 bytes (10 ms).
+- 64 descriptors were not owned by SDMA when sampled. The existing player substituted zero blocks and advanced its ring position. The first such block is index 457, at 4.57 seconds in the concatenated capture. This establishes inserted silence, but does not by itself establish why the guest had not rearmed those descriptors.
+- A pronounced periodic sawtooth-like component already exists in the initial owned buffers, before those substitutions. In the 0.1–0.2 second capture window the dominant non-DC FFT peak is around 1,380 Hz, with harmonics. Its standard deviation is about 1,250 sample units and mean about -2,446. The corresponding early source material independently decoded by FFmpeg is nearly silent (standard deviation about 3 sample units). Exact decoder delay differs; these are not sample-aligned error measurements.
+- The frequency is consistent with a roughly 32-sample period at 44.1 kHz, but that is an investigative lead, not proof of a particular decoder operation.
+- Submission intervals are quantized: median 15 ms, 95th percentile 16 ms, maximum 31 ms, with some back-to-back submissions. These are handoff timestamps, not hardware playback-position measurements.
+
+The narrow-ring duplicate-queue hypothesis does not explain this run: the guest ring contains eight descriptors and the host queues four. The tone is present in the bytes handed to Windows, so host speaker hardware or Windows output alone cannot explain it. The current evidence does not distinguish guest MP3 synthesis from subsequent guest processing/resampling or an emulation error affecting either stage. No filter, rate change, or speculative instruction fix was applied.
+
+### Ghidra trace and next discriminating capture
+
+Headless Ghidra 12.1.2 imported the extracted `fsl_mp3_dec_wrapper.dll` into `tmp/audio-hum-re/decoder`. Raw disassembly is `decoder.asm`; selected decompilations and callers are `trace.c` in that directory.
+
+- `FUN_412e9e84`, called at `412e75a4`, passes its third argument through the decode path as the PCM output buffer. Its existing probe-state check at `412ea13c` conditionally clears the first 0x240 bytes, as described in the IIM probe page. This pass did not measure that state at runtime.
+- `FUN_412ef628`, called at `412ef614`, contains the output synthesis/narrowing sequence. At `412ef6b4` a rounded saturating narrowing produces 32-bit lanes; at `412ef6bc` a second narrowing produces 16-bit lanes. Stores at `412ef6c8` and `412ef6cc` write lanes 2 and 3 of D31 to the output pointers, using R8 for address increments. Similar sequences recur throughout the function.
+- `FUN_412f3138`, called at `412f0648`, contains further signed scalar rounded multiply-high and structured stores. Static inspection alone does not prove which routines the observed playback executed.
+
+The next trace must compare PCM on return from `FUN_412e9e84` with the captured post-processing SSI buffers. If the tone is already present there, trace the synthesis stores and their arithmetic inputs; otherwise trace the downstream resampler/mixer. Separately capture descriptor rearm/completion timing to explain the zero substitutions. Keep these as separate targeted fixes once demonstrated.
+
+The capture instrumentation was removed from the integration source after the run. Its raw patch is retained at `tmp/audio-hum-re/capture.patch` for reproducibility; it is temporary instrumentation and must not be committed into the production code. No behavioral code change or fix branch resulted from this investigation.
