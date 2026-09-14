@@ -1,10 +1,10 @@
 # SYNC 2 ILP groundwork and device PR split plan
 
-Status: approved, including the proposed snapshot compatibility break. The four planned local branches have been created. Each currently points to main at `5e9622c0`; device branches were created from `codex/sync2-ilp-groundwork`. No changes have been reconstructed onto them yet, and no PRs have been opened. The reference branch `sync2-ilp-signals` remains checked out and unchanged at `9567c222`.
+Status: reconstructed and validated locally on 2026-09-14. Groundwork is `720aa2c2`; its GPS, climate, and ambient-temperature siblings are `d821b7ff`, `0f1dc120`, and `8f3d6945`. Combined validation branch `codex/sync2-integration-check` is `0c8a3c1e` and remains checked out for maintainer testing. No PRs have been opened and no code branches have been pushed. See [the reconstruction results and prepared PR descriptions](SYNC-2-ILP-split-PR-descriptions).
 
 ## Reference and scope
 
-The rebased reference is `sync2-ilp-signals` at `9567c222` (also currently tagged `sync2-ilp-signals-old`). Its merge base with `main` is `5e9622c0fbae55e407ed0f402d7b5e5b25b73bf2`. The comparison contains 13 commits and 51 changed paths. Treat this exact tip as the behavior reference; do not rewrite it or move the existing tag while reconstructing the PRs.
+The rebased reference is `sync2-ilp-signals` at `9567c222`. Its merge base with `main` is `5e9622c0fbae55e407ed0f402d7b5e5b25b73bf2`. The comparison contains 13 commits and 51 changed paths. Treat this exact tip as the behavior reference; do not rewrite it or move the existing tag while reconstructing the PRs.
 
 The agreed device boundaries are GPS/Location, climate, and ambient temperature. Climate includes the current front/rear HVAC, seat and steering-wheel heater controls; extracting additional hardware models is outside this history split. Location remains static latitude/longitude editing with automatic Glass House initialization and host UTC, without a map or movement.
 
