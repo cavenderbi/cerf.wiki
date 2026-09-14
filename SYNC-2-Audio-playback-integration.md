@@ -69,7 +69,7 @@ The unchanged test device uses the existing `sdimg/usb_music_small.img`, contain
 
 The capture code was removed after verification. It is not in any code commit. The final executable is rebuilt from the clean integration branch. Raw trace/capture artifacts remain local under `D:/Repositories/cerf/tmp`; documentation resides only in this wiki.
 
-Final clean-build retest: 	mp/audio-final-clean-playback.log (with no capture probe) records channel 6/event 29 claimed at 30.269 seconds and successful waveOut open at 30.418 seconds. Track position reached 42 seconds with no halt/mute recurrence. The integration working tree was clean.
+Final clean-build retest: `tmp/audio-final-clean-playback.log` (with no capture probe) records channel 6/event 29 claimed at 30.269 seconds and successful waveOut open at 30.418 seconds. Track position reached 42 seconds with no halt/mute recurrence. The integration working tree was clean.
 
 ## Reproduction
 
