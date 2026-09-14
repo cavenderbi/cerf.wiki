@@ -99,7 +99,44 @@ The harness wires the CPU services without booting a ROM or starting the UI. It 
 - Faults preserving the load destination/base register and clearing pending MMIO; routed and wide accesses propagate failure.
 - The sequence `0x54, 0x24, 0x20` returning exactly one fault, with revision/fuse-shadow reads still succeeding afterward.
 
-This is CPU/peripheral regression validation, not a rerun of WinCE's SEH machinery or the complete MP3 decoder. It does not yet prove resumed decoder state `+0x5D8=1`, audible playback, or resolution of later audio-path issues. The fix must be combined with the audio integration branch for that end-to-end test; no image was copied or modified for these checks.
+This is CPU/peripheral regression validation, not a rerun of WinCE's SEH machinery or the complete MP3 decoder. It does not yet prove resumed decoder state `+0x5D8=1`, audible playback, or resolution of later audio-path issues. The combined run below subsequently exercised WinCE playback. No image was copied or modified for the standalone harness checks.
+
+## Combined audio test (2026-09-14)
+
+The fix was cherry-picked cleanly onto `codex/sync2-audio-integration-test` as commit `933f5480`, on top of integration merge `193bdff3`. This combines ILP groundwork, entertainment arbitration, audio playback, automatic ignition, and the IIM fix. The complete Release Win32 production build passed with MSVC `14.44.35207`; `check_sync2_entertainment.py`, `check_sync2_power.py`, and `check_iim_probe.py` all passed on the combined branch.
+
+The run reused the existing `sync2_audio_test` device/NAND and `sdimg/usb_music_small.img`; no large image was copied. The guest automatically reselected the previously used USB track, so no playback-button input was needed. The process was launched with `--device=sync2_audio_test --flush-outputs --timeout=900` and a dedicated log.
+
+| Host elapsed time | Evidence |
+| --- | --- |
+| 24.822 s | `RAC: ResourceUpdate: Front, APIM, Aux_ExtSource, Granted` |
+| 25.248 s | DirectShow rendering `\USB Disk\TRACK2.MP3` |
+| 26.692 s | Freescale MP3 decoder build banner |
+| 26.743 s | Guest AudioRouter output opened, line 5; AUDMUX ingress 0 to egress 4; 44.1 kHz source to 48 kHz stereo 16-bit sink |
+| 26.781–26.819 s | `WM_TRACK_STARTED` sent and handled |
+| 26.824 s | Halt on unsupported instruction `0xF32CCB60` at `0x412EF370` |
+
+The previous fatal read of IIM `0x83F98054` did not recur. Execution advanced into the decoder's NEON processing, but this run did not inspect the private decoder state byte at `+0x5D8`. There was no `[iMX51-Audio] claim` or `waveOut opened` message before the halt, so host PCM delivery and audible playback remain unverified.
+
+Read-only Ghidra disassembly of the same wrapper identifies the new instruction as:
+
+```text
+412EF370  VQRDMULH.S32 q6,q6,q8
+412EF374  VQRDMULH.S32 q7,q7,q10
+412EF378  VQRDMULH.S32 q2,q2,q13
+412EF37C  VQRDMULH.S32 q3,q3,q15
+```
+
+`ArmNeon3RegSameDecoder::Decode` explicitly routes the vector `VQDMULH`/`VQRDMULH` encoding (`opc=0xB`, `c=0`) to `PlaceNeonUnimplemented`. The existing `ArmNeon2RegScalar::HandleScalarMulhSat` covers the separate by-scalar encoding. This is a newly exposed CPU instruction gap, not a recurrence of the IIM fault. Supporting the vector form is the next prerequisite for testing farther into playback; this test did not modify that implementation.
+
+The crash dialog also listed an earlier ILP subscriber-table-full warning; the terminating reason in the log is the unimplemented NEON instruction above. The failed test process was closed after preserving its logs.
+
+Local evidence:
+
+- `D:/Repositories/cerf/tmp/audio-iim-combined-build.log`
+- `D:/Repositories/cerf/tmp/audio-iim-combined-playback.log`
+- `D:/Repositories/cerf/tmp/audio-iim-combined-crash.log`
+- `D:/Repositories/cerf/tmp/power_audio_re_20260914/mp3_combined_next_fault.txt`
 
 ## Reproduction
 
