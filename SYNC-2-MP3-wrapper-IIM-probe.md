@@ -138,6 +138,35 @@ Local evidence:
 - `D:/Repositories/cerf/tmp/audio-iim-combined-crash.log`
 - `D:/Repositories/cerf/tmp/power_audio_re_20260914/mp3_combined_next_fault.txt`
 
+## NEON vector multiply fix and retest (2026-09-14)
+
+`codex/neon-vector-mulh` branches directly from main `6391141f`, with implementation commit `cc5d4eee`. It implements vector `VQDMULH` and `VQRDMULH` in the existing three-register SIMD decoder/emitter/handler: 16/32-bit signed lanes, D/Q forms, cumulative FPSCR.QC saturation, and in-place destination/source overlap. Invalid sizes and odd Q-register encodings still raise guest UNDEFINED. The production diff is 32 added lines and one removed across four existing files; it adds no services or saved-state fields.
+
+Arithmetic follows Arm's [VQ{R}DMULH reference](https://documentation-service.arm.com/static/5f3fa899428f7a6b3328fd44), section 4.71. The handler computes the signed product with an optional rounding bias and shifts by `esize-1`; avoiding an explicit doubling keeps even the minimum-times-minimum case within signed 64-bit range. Results above the signed lane maximum saturate and set sticky QC. Rounding ties go toward positive infinity.
+
+The full standalone Release Win32 build passed with MSVC `14.44.35207`. `tools/check_neon_mulh.py` generates an independent arbitrary-precision Python oracle and links `tools/tests/neon_mulh.cpp` with the production build objects. It executes the real decoder, emitter, and generated x86 code. All **18,592** arithmetic cases passed, covering boundary/random values, both operations and lane sizes, D/Q forms (including legal odd D registers), source/destination aliasing, untouched registers, and sticky QC/other FPSCR flags. The harness also executes the four original MP3 vector opcodes and checks ten invalid encodings against the guest UNDEFINED path.
+
+The commit was cherry-picked onto `codex/sync2-audio-integration-test` as **`422738f6`**. The combined Release build and the same instruction harness passed. Retesting the existing `sync2_audio_test` device with the same music image automatically started `TRACK2.MP3` again; neither image was copied.
+
+This run passed the prior `VQRDMULH` halt and reached a new unimplemented instruction at **25.368 seconds**:
+
+```text
+opcode F4E30CAD
+412EF498  VLD1.32 {d16[],d17[]},[r3]!
+412EF49C  VQRDMULH.S32 q5,q9,q8
+412EF4A0  VQRDMULH.S32 q3,q15,q8
+```
+
+Read-only Ghidra disassembly identifies this as the single-element-to-all-lanes VLD1 form, with writeback. `ArmNeonLoadStoreDecoder::Decode` explicitly routes the `A=1, B=11xx` load family to `PlaceNeonUnimplemented`. Supporting that load is the next prerequisite; this branch does not implement it. Track-start messages were emitted, but there was still no host audio claim or `waveOut opened` message before the halt. Audible playback remains unverified. The failed test process was closed after its logs were preserved.
+
+Local evidence:
+
+- `D:/Repositories/cerf/tmp/neon-vector-mulh-build.log`
+- `D:/Repositories/cerf/tmp/audio-neon-combined-build.log`
+- `D:/Repositories/cerf/tmp/audio-neon-combined-playback.log`
+- `D:/Repositories/cerf/tmp/audio-neon-combined-crash.log`
+- `D:/Repositories/cerf/tmp/power_audio_re_20260914/mp3_after_mulh_fault.txt`
+
 ## Reproduction
 
 Ghidra 12.1.2 imported and analyzed the 79,360-byte extracted wrapper into project `mp3_wrapper` under `D:/Repositories/cerf/tmp/power_audio_re_20260914`. Subsequent passes used `-process fsl_mp3_dec_wrapper.dll -readOnly -noanalysis` and the existing Java scripts in that directory's `scripts` folder.
