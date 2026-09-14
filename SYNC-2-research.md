@@ -4,6 +4,11 @@
 
 - [Component split and incoming command handling](SYNC-2-component-split-and-command-handling) — proposed 2026-09-13; component ownership, climate request/response behavior, migration, and acceptance tests.
 
+## Completed static traces
+
+- [AHU entertainment arbitration](SYNC-2-AHU-entertainment-arbitration) — request/response fields, enum tables, restore/readiness callbacks, on/off sequence, and implementation recipes; guest validation pending.
+- [Maintenance startup and power lifecycle](SYNC-2-maintenance-startup-and-audio-activation) — loading-screen trigger, VMCU power byte, and original suspend/wake traces.
+
 ## Historical research
 
 Documentation copied from the local checkout on 2026-09-10. Research entries retain their original claims, dates and limitations; they are not a current feature or test-status report.
