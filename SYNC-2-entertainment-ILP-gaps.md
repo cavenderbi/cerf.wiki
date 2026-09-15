@@ -67,3 +67,11 @@ The widget uses three distinct music-note icons: gray with a clock while no repo
 `tools/check_sync2_entertainment.py` now exercises the real receiver and channel together with the existing arbitration tests. It verifies waiting/partial/received icon selection, unknown-field display, duplicate/mixed-owner rejection without partial mutation, full-width values, redraw detection, persistence, and invalid snapshot masks. These checks passed, and the new production source compiled under MSVC 14.44. The icon SVGs were rendered with CERF's existing resvg pipeline into all seven ICO sizes and visually inspected.
 
 The integration build completed successfully: 12 succeeded, zero failed. The executable includes the widget and its resources; no end-to-end guest playback test of the widget was run in this pass.
+
+## Compact USB progress view
+
+`sync2-entertainment` commit `d92b01cd` (integration `96b48300`) replaces the detailed menu presentation with a small read-only USB popover: a source label, elapsed/total time, and a native progress bar. Clicking the music note opens it; it refreshes from received reports every 250 ms and dismisses on focus loss or Escape. The context menu and tooltip also show decoded times. USB is the explicitly scoped source for now, not inferred from the APIM arbitration source. Playing/paused remains unreported rather than guessed.
+
+Timing is decoded as reported value minus 100 for both fields. The log paired positions 34 through 58 with values 134 through 158 in all 25 observations; the user identified the active Higher Power recording as 5:08 (308 seconds), matching duration report 408. Thus 158/408 is displayed as 0:58 / 5:08. Missing reports and values below 100 display --:--; zero duration has an empty bar, and progress above duration is clamped to a full bar. Raw reports remain unchanged in persistent state.
+
+The updated receiver/UI-model regression passed, covering conversion, unknown values, zero duration, clamping, full-width persistence, and the prior channel validations. The native popup compiled and the integration executable linked successfully. Computer Use timed out awaiting app approval for the standalone visual preview, so the popup layout and focus dismissal have not been visually verified in this pass.
